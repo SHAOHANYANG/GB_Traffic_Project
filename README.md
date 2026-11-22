@@ -1,0 +1,56 @@
+# Great Britain Traffic Collision Analysis and Hotspot Forecasting
+
+本目录依据 Brightspace 2026-10-27 提交的[获批提案](docs/approved_proposal_2026-10-27.pdf)实施。2026-11-04 的教师反馈确认修订版获批，并要求优先完成数据处理和分析。纽约方案属于此前的提案草稿。
+
+当前结果见 [执行记录](docs/CHECKPOINT.md)、[报告 PDF](report/GB_STATS19_Project_Report.pdf) 和 [演示顺序](docs/DEMO.md)。
+
+数据使用英国交通部 [DfT STATS19](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data) 最终发布版本。范围为英格兰、苏格兰和威尔士的警方记录人身伤害道路事故。完整事故表覆盖 1979–2025 年。近期展示窗口为 2024-01-01 至 2025-12-31。模型以 2021–2025 年网格聚合为输入。车辆与伤亡关联分析使用同源五年文件中的 2024–2025 年记录。
+
+## 本地运行
+
+在项目目录运行。已有原始文件时可从验证数据清单开始。源文件放在 `data/raw/`，保留 DfT 文件名。
+
+Git 仓库保存代码、SQL、来源清单和项目文档。原始数据、处理数据和生成的 `outputs/` 由下面的命令重新建立。首次克隆后须先准备源文件并运行分析流程，再启动仪表盘。
+
+```powershell
+python -m pip install -r requirements-local.txt
+python src/snapshot.py data/raw metadata/source_manifest.json
+python src/local_prepare.py data/raw/dft-road-casualty-statistics-collision-1979-latest-published-year.csv data/processed/full_snapshot_local outputs/data_quality.json --manifest metadata/source_manifest.json
+python src/summarize.py data/processed/full_snapshot_local outputs/data_quality.json outputs/tables --compact-to data/processed/complete_parquet
+python src/validate_local.py data/processed/complete_parquet outputs/tables outputs/local_validation.json
+python src/analysis.py data/processed/complete_parquet data/raw outputs/tables outputs/figures
+python src/regional_trends.py outputs/tables
+python src/forecast.py outputs/tables outputs/models
+python -m streamlit run app.py
+```
+
+清洗输出必须使用新的目录。重跑时替换命令中的版本路径。建议在同一阶段保留 `data_quality.json`、`source_manifest.json` 和表内同一 SHA-256。
+
+## 课程 Spark、HDFS 和 Hive
+
+`run_cluster.sh` 在课程账号的个人目录启动全量运行，依次核验源文件、写入并重新校验 HDFS、提交 Spark、核对 Hive、执行 Spark 性能基准。把 `collisions.csv`、`run_cluster.sh`、`src/` 和 `sql/` 放在同一目录。将本地的 `outputs/data_quality.json`、`outputs/tables/national_month.csv` 和 `outputs/tables/authority_month.csv` 复制到该目录下的 `reference/`，用于独立比对。
+
+```bash
+bash run_cluster.sh
+```
+
+Hive 使用现有个人数据库中的独立外部表 `sy4782_nyu_edu.gb_stats19_7b80a3a8`。Beeline 输出分别和全国月度、行政区月度表核对。后者额外检查伤亡人数、可用伤亡记录数和致死事故数。性能脚本验证每次查询的输出值。默认比较未分区 CSV 与月度分区 Parquet。运行 `GB_STATS19_LAYOUT_MATRIX=1 bash run_cluster.sh` 加做四组对照，记录查询用时、写入时间、逻辑字节和文件数。
+
+若 Spark 客户端在结果写完后迟迟不返回，先检查 YARN 最终状态、相应结果文件和 Parquet 的 `_SUCCESS`。仅在 YARN 确认成功时继续后续阶段，避免重写已完成的输出。
+
+## 口径
+
+- 地方行政区使用 DfT 报告的 ONS 代码。老记录没有 ONS 代码时保留 `legacy:` 编码。跨年度不能默认旧区与新区一致。
+- `recorded_ksi` 表示已记录严重或致死的事故。占比分母是能判断严重程度的事故。调整值使用 2005 年起非致死事故的 DfT 严重概率，另加有记录的致死事故。仅在调整值覆盖明确的范围内解释结果。
+- 没有有效经纬度的事故仍计入非空间分析。固定网格步长为纬度 0.01° 和经度 0.015°。实际宽度随纬度变化。区域筛选按事故记录的行政区进行，排名后以格子中心画图。
+- 2024 与 2025 同期比较采用两年各至少 10 起事故、相对变化达到 20% 的描述性规则。两年均进各自范围 Top 10 的网格标记为持续热点。
+- 地区比较对齐 2024 与 2025 的同一日历月。每年不足 100 起的地区标为样本不足。年度增减和至少三个同比季度同方向时，标记为较一致的变化。标签描述这两个年度的计数，无法排除长期趋势、行政边界变化和上报差异。国别由已报告的 ONS 行政区代码首字母识别，无法识别时保留 Unknown。
+- 网格预测候选集合在 2021–2023 年锁定。2024 年选模，2025 年滚动测试，每个月同一组候选网格。Top 10 重合率对照大不列颠有坐标记录的实际热点，并报告候选范围覆盖率。
+- `outputs/models/backtest_predictions.csv.gz` 保存五种方法的每个验证期、测试期网格预测和观测值。诊断表按开发期事故频次分组，也按各网格 2021–2023 年事故最多的国别分组。零预测用于检验稀疏网格的 MAE，对外推模型没有重新选模。
+- DfT 采用周期发布，时间顺序回测基于冻结的最终快照。它模拟事故发生时间，未复现记录在现实中的发布时间。当前快照的最后完整月为 2025 年 12 月，故下一步外推为 2026 年 1 月。新快照进入时，预测目标随最后完整月前移，2024 选模与 2025 测试窗口保持可比。文件末月未结束时标记为部分观察并排除在模型训练外。
+
+## 更新
+
+`python src/check_release.py metadata/source_manifest.json outputs/release_checks.jsonl` 记录成功或失败时间、ETag 和文件长度，也可作为外部任务调度器的定期检查命令。文件大小相同只能作为信号。将新版本下载到单独的目录后，先运行 `python src/release_snapshot.py compare <旧事故CSV> <新事故CSV>`，核对新 ID、共同字段被修订的 ID、候选快照未出现的 ID 及字段变化。
+
+在新的输出目录完成本地处理、验证、地区分析和预测后，运行 `python src/release_snapshot.py activate data/releases/active.json <新输出目录> <新事故CSV>`。成功后仪表盘自动读取该目录。哈希或指标校验失败时保留当前版本。旧输出目录可通过相同命令恢复使用。部署时可用 `GB_STATS19_RELEASE_POINTER` 指定独立的版本指针。
