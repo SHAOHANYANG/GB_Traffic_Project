@@ -2,11 +2,14 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from src.dashboard_data import select, severity_summary
 
 
 PROJECT = Path(__file__).resolve().parent
@@ -31,10 +34,20 @@ def load_table(name, version, dates=()):
 
 
 def filtered(data, start, end, authority):
-    subset = data[data.collision_date.between(pd.Timestamp(start), pd.Timestamp(end))]
-    if authority != GB:
-        subset = subset[subset.authority.eq(authority)]
-    return subset
+    return select(data, start, end, authority)
+
+
+@st.cache_data
+def read_details(path, version):
+    data = pd.read_parquet(path)
+    if set(data.snapshot_sha256) != {version}:
+        raise ValueError(f"Snapshot mismatch in {path.name}")
+    return data
+
+
+def download_selection(label, frame, filename):
+    export = frame.assign(authority_filter=authority, start_date=start, end_date=end, snapshot_sha256=version)
+    st.download_button(label, export.to_csv(index=False), filename, "text/csv")
 
 
 st.set_page_config(page_title="Great Britain Road Collisions", layout="wide")
@@ -50,6 +63,10 @@ if active and active["snapshot_sha256"] != version:
 daily = load_table("authority_day", version, ("collision_date",))
 spatial = load_table("grid_day", version, ("collision_date",))
 st.caption(f"DfT STATS19 · final release through {quality['max_date']} · snapshot {version[:12]}")
+source_state = PROJECT / "data" / "releases" / "source_state.json"
+if source_state.is_file():
+    update_state = json.loads(source_state.read_text(encoding="utf-8"))
+    st.caption(f"Source check {update_state.get('last_checked_at', 'unavailable')} · Status {update_state.get('status', 'unavailable')} · Last successful download {update_state.get('last_successful_fetch_at', 'unavailable')}")
 st.markdown("Counts describe police-reported injury collisions on public roads.")
 minimum, maximum = daily.collision_date.min().date(), daily.collision_date.max().date()
 authority = st.sidebar.selectbox("Local authority (reported code)", [GB, *sorted(daily.authority.unique())], key="authority")
@@ -75,7 +92,8 @@ a.metric("Reported collisions", f"{total:,}")
 b.metric("Serious or fatal share", f"{scope.recorded_ksi.sum() / known:.1%}" if known else "Unavailable")
 c.metric("Mapped collisions", f"{mapped:,} / {total:,}")
 st.caption(f"Recorded severity denominator: {known:,} collisions with known severity.")
-history, map_tab, context, prediction = st.tabs(["Recent trend", "Hotspots", "National history", "Forecast evaluation"])
+history, map_tab, conditions_tab, context, statistics_tab, prediction = st.tabs(
+    ["Recent trend", "Hotspots", "Road conditions and users", "Historical comparisons", "Statistics", "Forecast evaluation"])
 with history:
     monthly = scope.assign(month=scope.collision_date.dt.to_period("M").dt.to_timestamp())
     st.line_chart(monthly.groupby("month").collision_count.sum())
@@ -100,8 +118,29 @@ with history:
                             use_container_width=True)
         st.caption(f"Reported counts by weekday and hour. Excludes {total - int(timed.collision_count.sum()):,} selected collisions with unknown times.")
     st.download_button("Download filtered daily totals", scope.to_csv(index=False), "collision_totals.csv", "text/csv")
+    if (TABLES / "dashboard_collisions.parquet").is_file():
+        selected_details = filtered(read_details(TABLES / "dashboard_collisions.parquet", version), start, end, authority)
+        if len(selected_details) != total:
+            raise ValueError("Dashboard collision details do not match filtered totals")
+        st.subheader("Recorded severity over time")
+        month_detail = selected_details.assign(month=pd.to_datetime(selected_details.collision_date).dt.strftime("%Y-%m"))
+        severity = severity_summary(month_detail, "month")
+        st.line_chart(severity.set_index("month")[["ksi_share", "adjusted_ksi_share"]])
+        st.caption("Recorded severe/fatal shares use collisions with known severity. Adjusted shares use the eligible covered denominator.")
+        download_selection("Download monthly severity", severity, "monthly_severity.csv")
 with map_tab:
     cells = geo.groupby(GRID, as_index=False).collision_count.sum()
+    if not cells.empty:
+        st.subheader("Collision concentration")
+        concentration = cells.assign(latitude=(cells.grid_lat + .5) * .01, longitude=(cells.grid_lon + .5) * .015)
+        if online_basemap:
+            density = px.density_map(concentration, lat="latitude", lon="longitude", z="collision_count",
+                                     radius=12, zoom=5 if authority == GB else 9, height=400,
+                                     map_style="open-street-map", color_continuous_scale="Viridis")
+        else:
+            density = px.density_heatmap(concentration, x="longitude", y="latitude", z="collision_count",
+                                         histfunc="sum", nbinsx=60, nbinsy=60, color_continuous_scale="Viridis")
+        st.plotly_chart(density, use_container_width=True)
     top = cells.sort_values(["collision_count", *GRID], ascending=[False, True, True]).head(10).copy()
     if top.empty:
         st.info("No collisions with usable coordinates in this selection.")
@@ -133,7 +172,44 @@ with map_tab:
             show = ["count_2024", "count_2025", "direction", "persistent_top10_both_years"]
             if "months_higher" in result:
                 show.extend(["months_higher", "months_lower", "months_unchanged"])
+            if "coverage_status" in result:
+                show.extend(["coverage_status", "observed_authority_months"])
             st.dataframe(result[show], hide_index=True)
+with conditions_tab:
+    detail_path = TABLES / "dashboard_collisions.parquet"
+    if not detail_path.is_file():
+        st.info("Run analysis.py to prepare the road-condition and road-user details.")
+    else:
+        details = filtered(read_details(detail_path, version), start, end, authority)
+        field = st.selectbox("Road condition", ["weather_conditions_label", "light_conditions_label", "road_surface_conditions_label"],
+                             format_func=lambda name: name.removesuffix("_label").replace("_", " ").title())
+        conditions = severity_summary(details, field).sort_values("collision_count", ascending=False)
+        st.plotly_chart(px.bar(conditions, x=field, y="collision_count"), use_container_width=True)
+        st.dataframe(conditions, hide_index=True)
+        st.caption("Categories include missing and unmapped values. The tables describe reported collisions under each condition.")
+        download_selection("Download road conditions", conditions, "road_conditions.csv")
+        for kind in ("casualty", "vehicle"):
+            path = TABLES / f"dashboard_{kind}.parquet"
+            if not path.is_file():
+                st.info(f"Prepare the supplementary {kind} records with analysis.py.")
+                continue
+            supplement = filtered(read_details(path, version), start, end, authority)
+            users = supplement.groupby("category_label").agg(records=("collision_id", "size"),
+                                                              distinct_collisions=("collision_id", "nunique")).reset_index()
+            if kind == "vehicle":
+                unique = supplement.drop_duplicates(["collision_id", "category_label"])
+                severe = unique.groupby("category_label").ksi.agg(severity_known="count", recorded_ksi="sum").reset_index()
+                users = users.merge(severe, on="category_label", validate="one_to_one")
+                users["recorded_ksi_share"] = users.recorded_ksi / users.severity_known.where(users.severity_known.gt(0))
+                st.caption("An accident involving several vehicle categories appears once in each category. The categories overlap.")
+            else:
+                fatalities = supplement.assign(fatal=supplement.casualty_severity.astype("string").eq("1").astype(int))
+                users = users.merge(fatalities.groupby("category_label").fatal.sum().rename("fatal_casualties"),
+                                    on="category_label", how="left", validate="one_to_one")
+                st.caption("Casualty records count injured or killed people, including pedestrians and cyclists.")
+            st.subheader(f"{kind.title()} categories")
+            st.dataframe(users.sort_values("records", ascending=False), hide_index=True)
+            download_selection(f"Download {kind} categories", users, f"{kind}_categories.csv")
 with context:
     national = load_table("national_month", version)
     annual = national.groupby("year")[["collision_count", "severity_known", "recorded_ksi",
@@ -142,6 +218,23 @@ with context:
     st.caption("National series for 1979–2025. Reporting practices and local authority codes changed over time.")
     st.download_button("Download national annual totals", annual.assign(snapshot_sha256=version).to_csv(),
                        "national_annual.csv", "text/csv")
+    st.subheader("Historical local and road comparisons")
+    historical = load_table("road_context_year_decoded", version)
+    historical_options = [GB, *sorted(historical.authority.unique())]
+    historical_authority = st.selectbox("Historical authority code", historical_options,
+                                        index=historical_options.index(authority))
+    if historical_authority != GB:
+        historical = historical[historical.authority.eq(historical_authority)]
+    category = st.selectbox("Historical grouping", ["road_type_label", "urban_or_rural_area_label"],
+                            format_func=lambda name: name.removesuffix("_label").replace("_", " ").title())
+    history_groups = historical.groupby(["year", category], as_index=False)[["collision_count", "severity_known", "recorded_ksi"]].sum()
+    if history_groups.empty:
+        st.info("No historical observations exist for this reported authority code.")
+    else:
+        st.plotly_chart(px.line(history_groups, x="year", y="collision_count", color=category), use_container_width=True)
+        st.caption("The historical panel uses all available years for the selected reported authority code. Legacy codes remain separate. Missing years and unknown road categories reflect coverage changes.")
+        st.download_button("Download historical road comparison", history_groups.assign(snapshot_sha256=version).to_csv(index=False),
+                           "historical_road_comparison.csv", "text/csv")
     quality_stats = TABLES / "authority_ksi.csv"
     if quality_stats.is_file():
         intervals = load_table("authority_ksi", version)
@@ -170,6 +263,29 @@ with context:
         st.dataframe(changes[["region", "count_2024", "count_2025", "relative_change", "quarters_higher",
                               "quarters_lower", "direction"]], hide_index=True)
         st.download_button("Download regional comparison", changes.to_csv(index=False), "regional_yoy.csv", "text/csv")
+with statistics_tab:
+    association = TABLES / "analysis_quality.json"
+    if association.is_file():
+        values = json.loads(association.read_text(encoding="utf-8"))
+        st.caption("Overall authority association uses the fixed 2024–2025 window and authorities with at least 100 known outcomes.")
+        st.dataframe(pd.DataFrame([{key: values[key] for key in ("chi_square", "degrees_of_freedom", "cramers_v", "min_expected", "authorities", "total")}]), hide_index=True)
+    detail_path = TABLES / "dashboard_collisions.parquet"
+    if detail_path.is_file():
+        details = filtered(read_details(detail_path, version), start, end, authority)
+        dimension = st.selectbox("Compare recorded severe/fatal proportions by", ["authority", "weekday", "hour", "road_type_label"])
+        severity = severity_summary(details, dimension)
+        st.dataframe(severity, hide_index=True)
+        st.caption("Wilson 95% intervals use the displayed known-severity denominators. These are descriptive comparisons.")
+        download_selection("Download severity intervals", severity, "severity_intervals.csv")
+    trend_path = TABLES / "regional_trend_statistics.csv"
+    if trend_path.is_file():
+        trend = load_table("regional_trend_statistics", version)
+        trend = trend[trend.scope.eq("national")] if authority == GB else trend[trend.scope.eq("authority") & trend.region.eq(authority)]
+        st.subheader("Calendar-month adjusted change")
+        st.caption("Fixed January 2024–December 2025 window. Poisson counts include calendar-month effects and calendar-day exposure. Pearson dispersion inflates uncertainty when greater than one. q_value uses BH correction and q_value_by gives the dependence-conservative BY sensitivity within each scope family.")
+        st.dataframe(trend.drop(columns="snapshot_sha256"), hide_index=True)
+        st.caption("Twenty-four monthly observations provide limited trend evidence. Recording changes, residual time dependence and boundary changes remain relevant.")
+        st.download_button("Download adjusted change", trend.to_csv(index=False), "regional_trend_statistics.csv", "text/csv")
 with prediction:
     compare = OUTPUT / "models" / "model_comparison.csv"
     projections = list((OUTPUT / "models").glob("projection_*.csv"))

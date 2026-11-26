@@ -40,6 +40,12 @@ def compare(monthly, digest):
          annual.change.lt(0) & annual.quarters_lower.ge(3)],
         ["insufficient_counts", "increase_in_at_least_three_quarters", "decrease_in_at_least_three_quarters"],
         default="mixed_or_unchanged")
+    annual["observed_months"] = monthly.groupby(GROUP_KEYS).size()
+    annual["coverage_status"] = np.where(annual.observed_months.eq(24), "present_in_final_release", "incomplete_authority_period")
+    incomplete = annual.observed_months.ne(24)
+    annual.loc[incomplete, "direction"] = "incomplete_authority_period"
+    for column in ("change", "relative_change", "months_higher", "months_lower", "quarters_higher", "quarters_lower"):
+        annual.loc[incomplete, column] = np.nan
     return annual.reset_index().assign(snapshot_sha256=digest)
 
 

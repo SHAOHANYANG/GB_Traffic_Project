@@ -1,6 +1,7 @@
 """Run the collision preparation locally when a Spark session is unavailable."""
 
 import argparse
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -85,6 +86,9 @@ def main():
     item = next(row for row in json.loads(args.manifest.read_text(encoding="utf-8")) if row["name"] == args.raw.name)
     if item["bytes"] != args.raw.stat().st_size:
         raise ValueError("Input does not match the snapshot manifest")
+    with args.raw.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != item["sha256"]:
+            raise ValueError("Input SHA-256 does not match the snapshot manifest")
     args.parquet.mkdir(parents=True, exist_ok=False)
     seen, audit = set(), Counter()
     minimum = maximum = None

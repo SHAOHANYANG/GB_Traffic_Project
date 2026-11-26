@@ -79,6 +79,9 @@ def activate(pointer, output, source):
     sha = quality["snapshot_sha256"]
     if digest(source) != sha:
         raise ValueError("The source file hash differs from the staged bundle")
+    from validate_bundle import validate
+
+    validate(output)
     local = json.loads((output / "local_validation.json").read_text(encoding="utf-8"))
     if local["mismatched_periods"] != 0 or local["validated_rows"] != quality["clean_rows"]:
         raise ValueError("The independent local validation did not reconcile the staged bundle")
@@ -100,7 +103,8 @@ def activate(pointer, output, source):
 
     pointer.parent.mkdir(parents=True, exist_ok=True)
     location = os.path.relpath(output, pointer.parent.resolve()) if output.drive == pointer.resolve().drive else str(output)
-    state = dict(output=location, snapshot_sha256=sha, latest_collision_date=quality["max_date"])
+    state = dict(output=location, snapshot_sha256=sha, latest_collision_date=quality["max_date"],
+                 raw_directory=str(source.resolve().parent))
     if pointer.is_file():
         current = json.loads(pointer.read_text(encoding="utf-8"))
         if all(value == current.get(key) for key, value in state.items()):

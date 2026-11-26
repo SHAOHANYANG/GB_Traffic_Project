@@ -1,0 +1,29 @@
+"""Run the data-backed dashboard integration check on the approved frozen release."""
+
+import datetime as dt
+import json
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
+
+project = Path(__file__).resolve().parents[1]
+app = AppTest.from_file(str(project / 'app.py'), default_timeout=180).run()
+assert not app.exception, app.exception
+assert len(app.tabs) == 6
+assert app.metric[0].value == '202,452', 'This integration fixture covers the approved frozen reporting window'
+app.checkbox(key='online_basemap').set_value(False)
+app.selectbox(key='authority').set_value('E09000033')
+app.date_input(key='date_range').set_value((dt.date(2025, 1, 1), dt.date(2025, 3, 31)))
+app.run()
+assert not app.exception, app.exception
+assert app.metric[0].value == '235'
+tables = [item.value for item in app.dataframe]
+conditions = next(frame for frame in tables if 'weather_conditions_label' in frame and 'collision_count' in frame)
+assert conditions.collision_count.sum() == 235
+severity = next(frame for frame in tables if 'authority' in frame and 'adjusted_ksi_share' in frame and 'ci_low' in frame)
+assert severity.collision_count.sum() == 235
+assert len(app.get('download_button')) >= 10
+labels = [item.label for item in app.get('download_button')]
+for name in ['Download road conditions', 'Download casualty categories', 'Download vehicle categories', 'Download severity intervals']:
+    assert name in labels
+print(json.dumps(dict(passed=True, tabs=6, national_collisions=202452, local_quarter_collisions=235)))

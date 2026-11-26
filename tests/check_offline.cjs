@@ -1,0 +1,28 @@
+// Data integration check for the approved frozen release, not a browser visual test.
+const fs = require('node:fs');
+const path = require('node:path');
+const zlib = require('node:zlib');
+const assert = require('node:assert/strict');
+const {selectRows,summarizeRows,rankHotspots,supplementRows} = require('../src/dashboard_offline.js');
+const filename = process.argv[2] || path.join(__dirname,'../outputs/GB_STATS19_Dashboard.html');
+const html = fs.readFileSync(filename,'utf8');
+const embedded = html.match(/<script id="payload" type="application\/octet-stream">([A-Za-z0-9+/=]+)<\/script>/);
+assert.ok(embedded,'Embedded snapshot was not found');
+const data = JSON.parse(zlib.gunzipSync(Buffer.from(embedded[1],'base64')).toString('utf8'));
+assert.equal(data.sha,'7b80a3a8d9df7b54633a4019e73c8512ca052b166ca2afac0fff4d1448565edc',
+    'This integration fixture covers the approved frozen collision release');
+assert.equal(data.collisions.length,202452);
+const national = selectRows(data,'2024-01-01','2025-12-31','Great Britain');
+assert.equal(national.filter(row=>row[2]!==null).length,202450);
+assert.equal(rankHotspots(national)[0].collisions,303);
+const local = selectRows(data,'2025-01-01','2025-03-31','E09000033');
+assert.equal(local.length,235);
+assert.equal(summarizeRows(local,8).reduce((sum,row)=>sum+row.collisions,0),235);
+assert.equal(supplementRows(data,'casualties','2024-01-01','2025-12-31','Great Britain')
+    .reduce((sum,row)=>sum+row.records,0),256155);
+assert.equal(supplementRows(data,'vehicles','2024-01-01','2025-12-31','Great Britain')
+    .reduce((sum,row)=>sum+row.records,0),367462);
+assert.equal(selectRows(data,'2025-12-31','2025-12-31','NONEXISTENT').length,0);
+assert.ok(data.changes.every(row=>row.coverage_status));
+assert.ok(data.history.some(row=>row.scope.startsWith('legacy:')));
+console.log('PASS: embedded data, national/local filters, map counts, conditions, road users, coverage flags and legacy history.');

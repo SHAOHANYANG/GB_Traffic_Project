@@ -19,6 +19,15 @@ START = "2024-01-01"
 END = "2025-12-31"
 
 
+def require_reporting_coverage(tables):
+    coverage = pd.read_csv(tables / "monthly_coverage.csv")
+    recent = coverage[coverage.year.isin([2024, 2025])]
+    expected = {(year, month) for year in (2024, 2025) for month in range(1, 13)}
+    if (set(zip(recent.year, recent.month)) != expected or len(recent) != 24
+            or not recent.source_status.eq("present_in_final_release").all()):
+        raise ValueError("Hotspot changes require all 24 reporting months; source gaps cannot be filled with zero")
+
+
 def codebook(path):
     workbook = load_workbook(path, read_only=True, data_only=True)
     try:
@@ -37,7 +46,7 @@ def labels(values, lookup, table, field):
 
 def supplements(raw, collision_data, lookup, out, digest):
     recent = ds.dataset(collision_data, format="parquet", partitioning="hive").to_table(
-        columns=["collision_id", "year", "authority", "ksi", "snapshot_sha256"],
+        columns=["collision_id", "collision_date", "year", "authority", "ksi", "snapshot_sha256"],
         filter=ds.field("year").isin([2024, 2025])).to_pandas()
     if not recent.snapshot_sha256.eq(digest).all() or recent.collision_id.duplicated().any():
         raise ValueError("Recent collision table must contain unique IDs and a single verified snapshot")
@@ -64,6 +73,12 @@ def supplements(raw, collision_data, lookup, out, digest):
             records=("collision_id", "size"), distinct_collisions=("collision_id", "nunique")).reset_index()
         measures["snapshot_sha256"] = digest
         measures.to_csv(out / f"{table}_categories.csv", index=False)
+        detail_columns = ["collision_id", "collision_date", "authority", "category_label", "ksi", "snapshot_sha256"]
+        if table == "casualty":
+            detail_columns.extend(["casualty_reference", "vehicle_reference", "casualty_severity"])
+        else:
+            detail_columns.append("vehicle_reference")
+        matched[detail_columns].to_parquet(out / f"dashboard_{table}.parquet", index=False)
         if table == "casualty":
             people = matched[matched[category].isin(["0", "1"])].copy()
             people["casualty_severity"] = people.casualty_severity.fillna("missing")
@@ -83,7 +98,17 @@ def main():
     parser.add_argument("tables", type=Path)
     parser.add_argument("figures", type=Path)
     args = parser.parse_args()
+    args.tables.mkdir(parents=True, exist_ok=True)
+    require_reporting_coverage(args.tables)
     lookup = codebook(next(args.raw.glob("*data-guide-2025.xlsx")))
+    detail = ds.dataset(args.parquet, format="parquet", partitioning="hive").to_table(
+        filter=ds.field("year").isin([2024, 2025])).to_pandas()
+    for column in ("road_type", "urban_or_rural_area", "weather_conditions", "light_conditions", "road_surface_conditions"):
+        detail[f"{column}_label"] = labels(detail[column].astype("string").fillna("missing"), lookup, "collision", column)
+    detail.to_parquet(args.tables / "dashboard_collisions.parquet", index=False)
+    dictionary = [dict(table=table, field=field, code=code, label=label)
+                  for (table, field, code), label in lookup.items()]
+    pd.DataFrame(dictionary).to_csv(args.tables / "official_codebook.csv", index=False)
     grid = pd.read_csv(args.tables / "grid_day.csv", parse_dates=["collision_date"])
     national = pd.read_csv(args.tables / "national_month.csv")
     authority = pd.read_csv(args.tables / "authority_day.csv")
@@ -120,6 +145,17 @@ def main():
     change["months_higher"] = monthly_change.gt(0).groupby(level=index).sum().astype(int)
     change["months_lower"] = monthly_change.lt(0).groupby(level=index).sum().astype(int)
     change["months_unchanged"] = 12 - change.months_higher - change.months_lower
+    authority_periods = (pd.read_csv(args.tables / "authority_month.csv", dtype={"authority": "string"})
+                         .query("2024 <= year <= 2025").groupby("authority").size())
+    observed_months = change.index.get_level_values("scope").map(authority_periods).to_numpy()
+    observed_months = np.where(change.index.get_level_values("scope") == "Great Britain", 24, observed_months)
+    change["observed_authority_months"] = observed_months
+    change["coverage_status"] = np.where(observed_months == 24, "present_in_final_release", "incomplete_authority_period")
+    incomplete = change.coverage_status.ne("present_in_final_release")
+    change.loc[incomplete, "direction"] = "incomplete_authority_period"
+    change.loc[incomplete, "persistent_top10_both_years"] = False
+    for column in ("relative_change", "months_higher", "months_lower", "months_unchanged"):
+        change.loc[incomplete, column] = np.nan
     change.assign(snapshot_sha256=digest).reset_index().to_csv(args.tables / "hotspot_changes.csv", index=False)
 
     authority = authority.groupby("authority")[["severity_known", "recorded_ksi", "collision_count"]].sum()

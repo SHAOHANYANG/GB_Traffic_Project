@@ -1,5 +1,56 @@
 # Great Britain Traffic Collision Analysis and Hotspot Forecasting
 
+## 提案验收与交付（2026-11-25 更新）
+
+先读 [提案逐项验收](docs/PROPOSAL_AUDIT.md) 和 [数据与指标字典](docs/DATA_DICTIONARY.md)。六页仪表盘、全量处理、统计与预测已提供；真实联网更新、Windows 计划任务安装和最终现场演示的环境限制在验收表中单列。
+
+- 直接查看：在浏览器打开 `outputs/GB_STATS19_Dashboard.html`，无需启动服务；包含日期与地区筛选、网格钻取、历史比较、条件、道路使用者、统计、预测及 CSV 导出。
+- 本地 Streamlit：双击 `start_dashboard.cmd`；默认使用现有 Anaconda，找不到时使用 PATH 中的 Python。
+- 英文报告：`report/GB_STATS19_Project_Report.docx` 和同名 PDF，共六个内容部分。PDF 使用与 Word 相同的内容独立排版生成；Word COM 导出在当前环境不可用。
+
+### 从原始文件完整重建并发布
+
+先将来源清单中的官方文件准备在 `data/raw/`。新输出目录必须不存在；重跑时换一个目录名。
+
+```powershell
+python -m pip install -r requirements-local.txt
+python src/pipeline.py data/raw data/releases/manual_20261125/outputs
+python src/release_snapshot.py activate data/releases/active.json data/releases/manual_20261125/outputs data/raw/dft-road-casualty-statistics-collision-1979-latest-published-year.csv
+python src/export_dashboard.py data/releases/manual_20261125/outputs outputs/GB_STATS19_Dashboard.html
+python -m streamlit run app.py
+```
+
+完整入口会执行来源建档、清洗、汇总、独立 SQL 校验、条件与道路使用者分析、地区比较、趋势统计、预测回测和发布包一致性校验。它不会直接覆盖当前结果。`activate` 在校验成功后原子切换指针；重启仪表盘后读取新版本。离线 HTML 是固定导出，需要在更新后重新导出。
+
+### 来源更新与周期运行
+
+```powershell
+python src/update_release.py --check-only
+python src/update_release.py
+powershell -NoProfile -File install_update_task.ps1
+```
+
+也可双击 `update_release.cmd` 执行完整更新。计划任务默认为本机时间周日 09:00、当前用户登录会话、普通权限。安装脚本成功后应检查计划任务和一次实际执行结果；当前执行环境的 CIM 权限拒绝注册，因此不能宣称已经安装。
+
+仅检查响应头不能证明内容未修改。完整更新会下载来源清单中的所有文件、计算哈希，必要时对比 ID 与修订、完整重建后发布。每次完整下载约需数 GB 以内的带宽和额外磁盘空间；日期目录保留候选快照。`data/releases/source_state.json` 分别记录最后检查、成功检查、成功下载、活动版本与最新事故日期。网络失败只记录错误，不切换活动结果。
+
+来源中存在一个月不等于该月每个地区都完整上报。来源缺月和不完整末月会阻止相关比较/预测；地区观察月份不足则标记资料不足，不输出确定的变化判断。
+
+### 验证和报告重建
+
+```powershell
+python -m unittest discover -s tests -v
+python tests/check_dashboard.py
+node tests/check_offline.cjs
+python src/validate_bundle.py outputs
+python -m pip install -r requirements-report.txt
+python src/build_report.py outputs outputs/course_cluster report
+```
+
+报告字体为 Times New Roman，当前 PDF 排版入口使用 Windows 字体目录。分布式运行证据与最新本地验收汇总保存在 `outputs/course_cluster/` 和 `outputs/completion_validation.json`。原始数据和输出不进入 Git；完整检查点压缩包另含结果和报告，源码仓库首次克隆后需按清单准备数据并重建。
+
+两项集成检查针对批准提案使用的冻结版本，需先重建或取得检查点中的结果；离线检查另外需要 Node.js。它们验证页面逻辑和数据一致性，不能替代浏览器视觉验收。
+
 本目录依据 Brightspace 2026-10-27 提交的[获批提案](docs/approved_proposal_2026-10-27.pdf)实施。2026-11-04 的教师反馈确认修订版获批，并要求优先完成数据处理和分析。纽约方案属于此前的提案草稿。
 
 当前结果见 [执行记录](docs/CHECKPOINT.md)、[报告 PDF](report/GB_STATS19_Project_Report.pdf) 和 [演示顺序](docs/DEMO.md)。
@@ -7,6 +58,8 @@
 数据使用英国交通部 [DfT STATS19](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data) 最终发布版本。范围为英格兰、苏格兰和威尔士的警方记录人身伤害道路事故。完整事故表覆盖 1979–2025 年。近期展示窗口为 2024-01-01 至 2025-12-31。模型以 2021–2025 年网格聚合为输入。车辆与伤亡关联分析使用同源五年文件中的 2024–2025 年记录。
 
 ## 本地运行
+
+本机已有依赖和分析结果时，可双击 `start_dashboard.cmd` 启动仪表盘。启动窗口保持打开，浏览器访问 `http://127.0.0.1:8501`。在限制本机网络的助手执行环境中启动可能失败，此时直接从 Windows 桌面运行该文件。
 
 在项目目录运行。已有原始文件时可从验证数据清单开始。源文件放在 `data/raw/`，保留 DfT 文件名。
 
@@ -20,7 +73,9 @@ python src/summarize.py data/processed/full_snapshot_local outputs/data_quality.
 python src/validate_local.py data/processed/complete_parquet outputs/tables outputs/local_validation.json
 python src/analysis.py data/processed/complete_parquet data/raw outputs/tables outputs/figures
 python src/regional_trends.py outputs/tables
+python src/trend_statistics.py outputs/tables
 python src/forecast.py outputs/tables outputs/models
+python src/validate_bundle.py outputs
 python -m streamlit run app.py
 ```
 
