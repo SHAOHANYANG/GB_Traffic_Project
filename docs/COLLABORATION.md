@@ -21,7 +21,6 @@ cover 1979-2025. Check the dates shown in each tab before comparing results.
 - Historical summaries, recent conditions and road-user analysis.
 - Hotspots, statistical comparisons and chronological forecast evaluation.
 - A Streamlit dashboard and a self-contained HTML dashboard.
-- The current English report in Word and PDF.
 - Spark/Hive validation and benchmark scripts.
 
 The current forecast comparison selects the trailing 12-month mean using 2024
@@ -32,7 +31,7 @@ snapshot has not yet been evaluated against new observations.
 
 ## Make changes
 
-After repository write access is enabled, clone it and edit the source, report
+After repository write access is enabled, clone it and edit the source
 or documentation. You can commit straightforward changes to `main`, or use a
 branch and pull request when you would like the others to review a change first.
 Send Shaohan your GitHub username to receive an invitation; invitations are not
@@ -43,7 +42,7 @@ Useful review targets:
 - Interpretation, chart labels, filters, geography names and CSV downloads.
 - Whether conclusions match the evidence and the proposal.
 - Forecast limitations, statistical explanations and the demo sequence.
-- The report and presentation wording.
+- The demo sequence and presentation wording.
 
 The dashboard HTML is generated. Change the source in `src/dashboard_offline.html`
 or `src/dashboard_offline.js`, then regenerate the HTML from the appropriate
@@ -58,6 +57,7 @@ Streamlit. The raw data and complete generated output directories are not stored
 in Git. See the English quick-start in the repository README.
 
 Review `docs/PROPOSAL_AUDIT.md` for the latest implementation audit and open
-items. This repository and its report are for team review; final submission and
-demo arrangements still need the group's confirmation.
+items. The project is still in progress. Report preparation is deferred until
+the project work and team review are complete. Final submission and demo
+arrangements still need the group's confirmation.
 

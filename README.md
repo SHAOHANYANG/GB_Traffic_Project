@@ -3,7 +3,7 @@
 ## Team review - 29 November 2026
 
 This repository contains the current working draft for the group project.
-Please review the dashboard, source code and report before final submission.
+Please review the dashboard and source code as the project develops.
 
 The [team repository](https://github.com/SHAOHANYANG/GB_Traffic_Project) is private.
 Invited collaborators can review and edit it after accepting their invitations.
@@ -25,10 +25,8 @@ See [the collaboration guide](docs/COLLABORATION.md).
 Send Shaohan your GitHub username for repository write access. After accepting
 the invitation, you can edit and commit changes, or open a pull request.
 
-The [Word report](report/GB_STATS19_Project_Report.docx) and
-[PDF report](report/GB_STATS19_Project_Report.pdf) are current review drafts.
-The PDF was rendered from the same report content with ReportLab; direct
-Word-to-PDF export was not verified.
+The project is still in progress. Report preparation is deferred until the
+project work and team review are complete.
 
 ### Run the live Streamlit dashboard
 
@@ -90,7 +88,7 @@ in the audit and checkpoint supersede old environment limitations.
 
 - 直接查看：在浏览器打开 `outputs/GB_STATS19_Dashboard.html`，无需启动服务；包含日期与地区筛选、网格钻取、历史比较、条件、道路使用者、统计、预测及 CSV 导出。
 - 本地 Streamlit：双击 `start_dashboard.cmd`；默认使用现有 Anaconda，找不到时使用 PATH 中的 Python。
-- 英文报告：`report/GB_STATS19_Project_Report.docx` 和同名 PDF，共六个内容部分。PDF 使用与 Word 相同的内容独立排版生成；Word COM 导出在当前环境不可用。
+- 报告暂缓：此前生成的 Word/PDF 仅为本地草稿，现已从当前共享版本撤下，待项目完成后再整理。
 
 ### 从原始文件完整重建并发布
 
@@ -120,7 +118,7 @@ powershell -NoProfile -File install_update_task.ps1
 
 来源中存在一个月不等于该月每个地区都完整上报。来源缺月和不完整末月会阻止相关比较/预测；地区观察月份不足则标记资料不足，不输出确定的变化判断。
 
-### 验证和报告重建
+### 验证和后续报告生成
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -137,7 +135,7 @@ python src/build_report.py outputs outputs/course_cluster report
 
 本目录依据 Brightspace 2026-10-27 提交的[获批提案](docs/approved_proposal_2026-10-27.pdf)实施。2026-11-04 的教师反馈确认修订版获批，并要求优先完成数据处理和分析。纽约方案属于此前的提案草稿。
 
-当前结果见 [执行记录](docs/CHECKPOINT.md)、[报告 PDF](report/GB_STATS19_Project_Report.pdf) 和 [演示顺序](docs/DEMO.md)。
+当前结果见 [执行记录](docs/CHECKPOINT.md) 和 [演示顺序](docs/DEMO.md)。报告待项目完成后再整理。
 
 数据使用英国交通部 [DfT STATS19](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data) 最终发布版本。范围为英格兰、苏格兰和威尔士的警方记录人身伤害道路事故。完整事故表覆盖 1979–2025 年。近期展示窗口为 2024-01-01 至 2025-12-31。模型以 2021–2025 年网格聚合为输入。车辆与伤亡关联分析使用同源五年文件中的 2024–2025 年记录。
 
