@@ -8,7 +8,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from plotly.offline import get_plotlyjs
 from authority_names import load_authority_names, load_authority_notes
 
 
@@ -76,7 +75,8 @@ def export(output, destination):
     compressed = base64.b64encode(gzip.compress(json.dumps(data, ensure_ascii=False, allow_nan=False,
                                                          separators=(",", ":")).encode("utf-8"), mtime=0)).decode()
     template = (source / "dashboard_offline.html").read_text(encoding="utf-8")
-    page = (template.replace("__PLOTLY__", get_plotlyjs()).replace("__PAYLOAD__", compressed)
+    plotting = (source / "vendor/plotly-en.min.js").read_text(encoding="utf-8")
+    page = (template.replace("__PLOTLY__", plotting).replace("__PAYLOAD__", compressed)
             .replace("__APPLICATION__", (source / "dashboard_offline.js").read_text(encoding="utf-8")))
     destination.write_text(page, encoding="utf-8")
     return dict(snapshot_sha256=data["sha"], records=len(data["collisions"]), bytes=destination.stat().st_size)

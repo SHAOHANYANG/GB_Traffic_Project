@@ -1,205 +1,285 @@
-# 项目质量评估与升级路线
+# Technical review and development priorities
 
-评估日期：2026-11-29（纽约时间）  
-对象：获批的 **Great Britain Traffic Collision Analysis and Hotspot Forecasting**。本评估基于实际源码、结果文件和新增诊断，不以运行耗时或功能数量代替质量判断。本轮未修改原模型、原评估协议及既有测试结果，也未下载或查看新发布的 2026 年临时数据的逐条真值。
+Review date: November 29, 2026 (America/New_York).
 
-## 1. 结论与重要前提
+This review records findings from the approved Great Britain project, source
+code, retained outputs and independent diagnostics. The original models,
+evaluation protocol and test results were not changed during the review. Newly
+released 2026 provisional record-level outcomes were not downloaded or inspected.
 
-### 技术结论
+## Assessment
 
-以本课“设计、开发并演示数据密集型分析原型”的要求衡量，当前成果具备合格基础，可定位为**工程主线较完整的课程原型，有良好成绩的技术潜力**。现有证据不能保证实际成绩，也不足以把它称为生产系统或有明确创新贡献的研究成果。
+The implementation provides a substantial course prototype: full-source
+processing, reconciled results, independent Spark/Hive validation and controlled
+storage-layout comparisons. Further work is needed on forecast interpretation,
+release timing, failure recovery, portability and team reproduction. These
+findings do not establish production readiness, research novelty or a course grade.
 
-主要优势是全量处理、数据一致性、独立 Spark/Hive 验证和有对照的存储实验。主要短板是预测结论的适用范围、评价指标与使用目标的关系、真实发布时效、生产故障恢复和独立研究设计。
+The syllabus assigns 30% of the course grade to the project and emphasizes a
+data-intensive analytical prototype and demonstration. A more detailed final
+rubric was not available for this review. Data volume alone does not establish
+research depth: the 1.53 GB collision file can be processed on one machine, and
+the forecast operates on a monthly cell panel from 2021 onward rather than on
+all historical rows directly. Review should focus on reproducibility, explanation
+of methods and whether the evidence supports each conclusion.
 
-### 对“两个小时”的判断
+## Review scope and evidence
 
-不到两小时可以完成大量自动化生成和计算；这既不证明项目太小，也不证明项目已深入。当前完整历史有约 912 万条记录，但模型使用的是 2021 年起的网格月度面板，不是直接用全部历史事故逐行训练。真正影响质量的是团队能否解释方法、结果是否经得住独立复现，以及结论是否在其适用范围内成立。
+The review covered the proposal, syllabus, forecasting and update code,
+validation logic, statistical protocol, tests and execution records. Checks
+performed at the time included:
 
-## 2. 本次实际查验
+- Revalidation of the active bundle: national and authority summaries, nine
+  recent daily measures, map totals, supplement joins and forecast outputs.
+- Rerunning all eight regression tests; all passed.
+- Independent diagnostics on 71,424 selected-method test cell-months drawn from
+  714,240 stored backtest rows, including zeros, errors and subgroup results.
+- Separating warmup from measured runs in the 48 layout-benchmark records and
+  recalculating medians and variation.
+- An offline failure-path probe showing that a missing initialization file can
+  leave update status at `checking` without an error record.
+- Review of DfT release information, scoring documentation, forecasting guidance,
+  reliability guidance and the research references listed below.
 
-- 阅读获批提案、课程 syllabus、预测代码、发布校验、更新代码、统计协议、现有测试与运行记录。
-- 重新校验当前活动结果包：全国与地区汇总、近期日汇总九项指标、地图数、补充表关联和模型交付均通过。
-- 重新运行现有 8 项回归测试，全部通过。
-- 从已保存的 714,240 条回测预测中抽取 2025 年选中方法的 71,424 个网格月，独立重算零比例、误差和分层结果。
-- 从 48 次布局实验记录中分离预热与测量，复算中位数与测量波动。
-- 在临时目录作不联网的错误路径探针，发现初始化文件缺失时更新状态可能停留在 `checking`，而不记录失败。
-- 查阅 DfT 最新发布页、scikit-learn 对评分目标的说明、预测评估教材、Google SRE 文档及两篇相关原始论文。
+The full cluster experiment, multiuser load tests and all browser interactions
+were not repeated in this review. Earlier execution evidence and newly performed
+checks are distinguished accordingly.
 
-本次没有重新跑整个集群实验、没有实际压力测试多用户服务，也没有重新验收所有浏览器交互。已有运行记录与本次新执行的检查在结论中作了区分。
+| Area | Finding |
+|---|---|
+| Data processing | 9,116,617 valid records from a 1,534,937,928-byte source; full processing and quality checks are retained. |
+| Distributed methods | Real HDFS/Spark/Hive runs, independent aggregate comparisons and layout experiments provide evidence of implementation. |
+| Traceability | Input hashes, independent supplement joins, missing-data definitions and release pointers are present. |
+| Statistics | Shares, intervals, association measures, month adjustment and multiple-comparison correction are implemented. Twenty-four recent months do not resolve all temporal dependence or structural change. |
+| Forecasting | Chronological validation and simple baselines are appropriate. More complex models do not improve MAE; mechanism, scope and external validation need further work. |
+| Usability | Six views, shared filters, CSV exports and name search exist. Earlier cross-device and offline-preview problems require review on teammates' machines. |
+| Team reproduction | A successful run on one configured computer does not establish that every member can rebuild, explain or maintain it. |
+| Operations | Portable deployment, continuous integration, service targets and comprehensive recovery tests remain incomplete. |
+| Research contribution | Standard statistical models, gradient boosting and hotspot visualization alone do not establish novelty. |
 
-## 3. 课程作业水平
+The demonstration should explain how missing data, revisions and historical
+coding differences are handled in a reproducible analytical workflow. Forecasting
+should be presented within its measured limits.
 
-课程 syllabus 将项目列为总成绩的 30%，强调通过最终分析原型和现场演示体现对大数据工具的掌握，并未要求发表新算法论文。目前未取得更细的最终项目评分量表，因此下列是内部技术评估，不是教师评分预测。
+## Forecast results
 
-| 维度 | 当前判断 | 支撑与局限 |
-|---|---|---|
-| 数据与问题规模 | 达标 | 完整主表 1,534,937,928 字节，9,116,617 条有效记录；1.53 GB 可以在单机处理，不应宣传为必须依靠大集群 |
-| 大数据技术实作 | 较强 | 有真实 HDFS/Spark/Hive 执行、独立汇总核对和存储布局实验 |
-| 数据质量与可追溯性 | 较强 | 来源哈希、独立补充表关联、排除与缺失口径、活动版本和失败回退 |
-| 统计分析 | 达标、有提升空间 | 有占比区间、关联强度、月份控制和多重校正；24 个月的趋势证据仍短，不能充分解决时间相关和结构变化 |
-| 预测实验 | 达标，研究深度一般 | 时间顺序和简单基线正确；复杂方法没有取得 MAE 优势，缺少进一步的机制解释和外部验证 |
-| 展示与可用性 | 基本达标，仍需收尾 | 六页、联动、导出、地名搜索；跨设备交付与离线预览曾发生问题，应作为用户体验缺陷处理 |
-| 团队复现与答辩 | 尚不能确认 | 一台已配置电脑跑通不等于每位组员可以复现、解释及维护 |
-| 工业成熟度 | 原型阶段 | 缺少可迁移部署、持续集成、明确服务指标及完整故障恢复验证 |
-| 研究创新 | 尚未建立 | 通用统计模型、梯度提升和事故热点可视化本身不足以构成新贡献 |
+### Overall comparison
 
-建议课堂展示主线是：**如何把存在缺失、修订和历史口径变化的官方事故数据，变成可核对、可复现、可交互的分析交付。** 预测作为严格受限的评估模块，而不是把“复杂模型更准”当作已经得到的结论。
+The selected trailing 12-month mean has 2025 test MAE **0.698185**. Independent
+diagnostics give an all-zero forecast MAE of **0.804435**. The selected method
+therefore reduces overall MAE by approximately **13.2%** relative to zero and
+**15.8%** relative to the previous-month baseline. Better zero-forecast performance
+in some sparse groups does not imply better zero-forecast performance overall.
 
-## 4. 预测模块的真实优点与弱点
-
-### 4.1 整体确实优于部分简单对照
-
-2025 年测试中，过去 12 月均值的 MAE 为 **0.698185**。新增独立诊断得到全零预测整体 MAE 为 **0.804435**，因此选中方法整体 MAE 比全零约低 **13.2%**，比上一月基线约低 **15.8%**。不能把“部分稀疏网格全零更好”扩大成“整个模型不如全零”。
-
-| 方法 | 测试 MAE | 逐月 RMSE 的均值 | 平均 Top 10 重合率 |
+| Method | Test MAE | Mean monthly RMSE | Mean Top-10 overlap |
 |---|---:|---:|---:|
-| 过去 12 月均值 | 0.6982 | 0.9459 | 39.17% |
-| Poisson 梯度提升 | 0.7160 | 0.9371 | 34.17% |
-| Poisson 回归 | 0.7706 | 1.2327 | 35.83% |
-| 上一年同月 | 0.8281 | 1.2810 | 22.50% |
-| 上一月 | 0.8290 | 1.2819 | 21.67% |
+| Trailing 12-month mean | 0.6982 | 0.9459 | 39.17% |
+| Poisson gradient boosting | 0.7160 | 0.9371 | 34.17% |
+| Poisson regression | 0.7706 | 1.2327 | 35.83% |
+| Same month in previous year | 0.8281 | 1.2810 | 22.50% |
+| Previous month | 0.8290 | 1.2819 | 21.67% |
 
-复杂模型没有全面失败：梯度提升的 RMSE 略好，但 MAE 和 Top 10 重合率不如过去 12 月均值。这说明应解释目标与误差结构，而不是为了让机器学习获胜而回调已看到的测试集。
+Gradient boosting has slightly lower RMSE but higher MAE and lower Top-10 overlap
+than the trailing mean. Explain the objective and error distribution rather than
+retuning on the inspected test set to favor a particular model family.
 
-注意汇总口径：报表的 RMSE 是逐月 RMSE 的均值，约 0.945935；合并所有测试网格月后再开方，RMSE 约 0.946225。非线性平均产生此差异，不是数值错误。
+The published RMSE is a mean of monthly RMSE values, approximately 0.945935.
+Pooling all test cell-months before taking the square root gives approximately
+0.946225. The difference follows from nonlinear averaging.
 
-### 4.2 优势集中在高活动网格
+### Sparsity and geography
 
-候选网格来自 2021—2023 年合计至少 12 起事故的 5,952 个单元。选中方法的测试分层为：
+The 5,952 candidate cells had at least 12 collisions during 2021-2023.
 
-| 开发期事故数 | 候选网格占比 | 选中方法 MAE | 全零 MAE | 解释 |
+| Development-period collisions | Candidate-cell share | Selected-method MAE | Zero MAE | Selected-method difference |
 |---|---:|---:|---:|---|
-| 12—23 | 58.3% | 0.5353 | 0.4226 | 选中方法 MAE 高约 26.7% |
-| 24—47 | 26.9% | 0.7548 | 0.8280 | 选中方法 MAE 低约 8.8% |
-| 48+ | 14.8% | 1.2391 | 2.2713 | 选中方法 MAE 低约 45.4% |
+| 12-23 | 58.3% | 0.5353 | 0.4226 | Approximately 26.7% higher |
+| 24-47 | 26.9% | 0.7548 | 0.8280 | Approximately 8.8% lower |
+| 48 or more | 14.8% | 1.2391 | 2.2713 | Approximately 45.4% lower |
 
-全部测试网格月有约 **53.3%** 为零事故。scikit-learn 文档区分了预测目标：绝对误差对应条件中位数，Poisson deviance 对应条件均值。零事件较多时，中位数可能为零，但均值仍为正。因此“零预测在 MAE 上更好”不能单独证明它更适合估计事故期望数或排列热点。课程报告应保留 MAE，同时补充与任务一致的计数评分和热点决策指标。[2]
+Approximately **53.3%** of test cell-months contain no collisions. Absolute-error
+loss targets the conditional median, while Poisson deviance targets the
+conditional mean. A sparse count distribution can have median zero and positive
+mean. Lower zero-forecast MAE alone does not establish better expected-count
+estimates or hotspot allocation. Retain MAE and add count and decision scores
+aligned with the intended use. [2]
 
-目前候选网格约 **96.1%** 位于其开发期主导国家为英格兰的组别。苏格兰和威尔士组内，过去 12 月均值的 MAE 分别约为 0.5503、0.5096，仍高于对应全零 MAE 0.4793、0.4060。全国平均会掩盖这些差异。
+Approximately **96.1%** of candidate cells belong to the England group, defined
+by each cell's dominant development-period nation. In Scotland and Wales,
+selected-method MAEs are approximately 0.5503 and 0.5096, compared with zero
+baseline MAEs of 0.4793 and 0.4060. National averages obscure these differences.
 
-### 4.3 预测范围和业务价值尚未完全证明
+### Coverage and external validity
 
-- 候选网格平均仅覆盖全国当月可定位事故的 **56.6%**。其余约 43.4% 不在当前预测候选范围，不能把结果介绍为对全部空间单元同等有效。
-- Top 10 重合率平均 39.17%，但各月在 **20%—60%** 之间变化，应显示月份差异和不确定性。
-- 预测 Top 10 覆盖全国约 **1.01%** 的可定位事故。这个比例绝对值小，并不自动等于无用：只选择十个单元，本身预算很小。需和固定历史 Top 10、其他简单排序以及相同巡检面积或道路长度预算比较。
-- 没有新地区冷启动、网格大小/位置敏感性、特征消融、分布预测与校准、充分的跨年份验证。
-- 2024 验证、2025 测试的选择规则已有优点；现在已经多次查看 2025 结果，后续根据这些结果改模型时，不能继续把 2025 当作完全未触碰的独立验证。
+Candidate cells contain an average **56.6%** of national monthly geolocated
+collisions. About 43.4% fall outside the prediction candidates. Mean Top-10
+overlap is **39.17%**, with monthly values from **20% to 60%**. Report variation
+rather than treating the mean as a stable accuracy rate.
 
-## 5. 数据更新与运营定位需要调整
+The predicted Top 10 contains approximately **1.01%** of national geolocated
+collisions. A small absolute share is not by itself evidence of no value: ten
+cells are a small resource budget. Compare against fixed historical hotspots
+and other simple rankings under equal area or road-length budgets.
 
-DfT 官方页面在 2026-11-26 更新：最新最终验证数据仍为 2025 年，但 **2026 年 1—6 月的 provisional 数据已经发布**。最终数据按年度发布，临时半年数据也不构成实时事故流。[1]
+Cold-start geography, cell size and alignment, feature ablation, predictive
+distributions, calibration and broader temporal validation remain untested.
+The 2025 results have now been inspected repeatedly. Models revised in response
+to them cannot continue to treat 2025 as an untouched confirmatory test period.
 
-当前更新器跟踪固定来源清单，因此 `unchanged` 正确说明它检查的那些文件未变化，不能扩大为“官方没有任何新数据”。对于获批提案的最终数据冻结分析，这种范围限制可以成立；对于持续运营产品，还应发现新增发布入口，并把 final、provisional 和修订版本分别管理。
+## Publication timing and source updates
 
-当前 2026-01 推算是基于最终数据快照的发生日期回放。由于数据发布滞后，它不能被介绍为在现实的 2025 年 12 月就能获得同等信息的实时业务预测。建议在产品上明确区分：
+The DfT page reviewed on November 29 had been updated on November 26. Final
+validated data extended through 2025, and provisional January-June 2026 data had
+also been released. Annual final releases and provisional half-year releases do
+not constitute a real-time incident stream. [1]
 
-1. 已发布数据的回顾性分析与年度规划；
-2. 发生日期上的模型回测；
-3. 严格按当时发布信息构建的运营预测。
+The updater follows a fixed manifest. `unchanged` means the configured files did
+not change; it does not establish that DfT has published no other datasets.
+A service intended to follow new releases should discover publication endpoints
+and distinguish final, provisional and revised versions.
 
-新发布的 2026 临时数据是最有价值的近期外部验证机会。应先锁定协议、代码和目标，再核验原先未验证的 2026-01 推算；临时真值需单列版本与修订属性。后续月份若滚动使用刚公开的前月观察，仍需明确它是事后发生日期评估，不能声称复原了当时的数据可用性。
+The January 2026 projection is an occurrence-date exercise based on a later final
+snapshot. It does not establish that equivalent information was available in
+December 2025. Distinguish retrospective analysis, occurrence-date backtesting,
+and operational forecasting using information actually published at the time.
 
-## 6. 为什么现在还不是工业级
+The 2026 provisional release offers an external validation opportunity. Freeze
+the new protocol, code and targets before evaluating the original January
+projection. Record provisional truth versions and subsequent revisions. Rolling
+later months with newly released observations remains retrospective unless the
+historical publication timeline is reconstructed explicitly.
 
-### 已经具备的良好工程基础
+## Reliability and reproducibility
 
-来源清单、独立哈希、分区 Parquet、等价 SQL 校验、单独的车辆/伤亡者关联、隔离构建、发布前校验、原子活动指针、并发锁、失败保留旧版本，以及一次以上真实更新和计划任务运行。这些是课程原型的实质工程工作。
+The current design has source manifests, independent hashes, partitioned Parquet,
+equivalent SQL checks, separate supplement joins, isolated builds, pre-activation
+validation, an atomic pointer, a concurrency lock and retention of the previous
+release after tested failures. Actual downloads and scheduled runs are recorded.
+These controls do not cover every failure path.
 
-### 本次发现的具体差距
-
-| 问题 | 当前证据 | 应有的升级与验收 |
+| Gap | Observed evidence | Required improvement and acceptance criterion |
 |---|---|---|
-| 初始化异常没有正确落状态 | 临时目录缺少活动质量文件时，`update` 抛异常但状态仍为 `checking`，无 `error`；相关读取发生在 `try` 外 | 所有初始化和校验阶段都进入统一失败记录；损坏 JSON/缺文件/权限失败均能给出阶段、原因且不改当前版本 |
-| 崩溃后的锁恢复未完善 | 锁使用独占创建、PID 与 `finally` 清理；进程被强制终止时可能遗留锁，缺少核验和恢复流程 | 有拥有者与时间信息、可审计的过期锁诊断和人工/受控恢复；不能盲删正在运行的锁 |
-| 更新代价与磁盘保留策略 | 完整更新下载清单中所有文件，保留候选目录；未见明确保留上限与分阶段续跑 | 清楚区分发布发现、内容校验与重算；设计保留规则、容量指标和失败阶段续跑 |
-| 发布标识覆盖范围有限 | 所有输入有独立哈希，但显著展示的版本 ID 主要是碰撞 CSV 哈希 | 交付清单绑定全部输入、代码提交、依赖、配置和实验协议，避免补充数据修订被相同主表 ID 掩盖 |
-| 固定研究窗口与运营配置耦合 | 代码固定 2024/2025 报告与测试，代码本文件名等也绑定当前年份 | 保持冻结研究评估不变，另外配置当前生产报告窗口、发布发现和代码本版本 |
-| 交付校验可降级 | `dashboard_collisions.parquet` 不存在时，校验器跳过该批明细与补充表检查 | 按明确 schema/version 要求本版必需产物；兼容旧版必须显式启用，而不是默许缺少已承诺功能 |
-| 环境与部署依赖本机 | Windows 字体、D 盘 Python、Windows 计划任务；未见 Dockerfile、环境锁与 CI 工作流 | 新机器可按文档从源码和公开来源清单重建；关键测试自动执行，发布失败可回滚 |
-| 服务级别未测量 | 有单机仪表盘与历史浏览器验收，未见多用户延迟、内存、可用性和告警实测 | 定义服务与数据新鲜度目标，再测 p95 延迟、资源使用、更新成功率、失败通知与恢复时间 |
+| Initialization error reporting | A missing active quality file raises an exception before the main `try` block, leaving status at `checking` without `error`. | Record stage and cause for missing files, malformed JSON and access failures; preserve the active version. |
+| Lock recovery | Exclusive creation, PID and `finally` cleanup exist, but forced termination can leave a lock. | Record owner/time, diagnose stale locks and provide audited recovery without deleting a live writer's lock. |
+| Download cost and retention | Every full update downloads all configured files and retains candidate directories. No explicit retention ceiling or staged resume was found. | Separate discovery, integrity checks and rebuilding; define capacity, retention and resumable stages. |
+| Release identity | All inputs have hashes, but the prominent snapshot ID is primarily the collision hash. | Bind all inputs, code commit, dependencies, configuration and evaluation protocol in a delivery manifest. |
+| Research and service configuration | Report/test years and codebook references are tied to the current study window. | Preserve the frozen study while separately configuring current reporting windows and publication discovery. |
+| Required artifacts | Validation can skip detail and supplement checks when `dashboard_collisions.parquet` is absent. | Require version-specific artifacts; make compatibility with older bundles explicit. |
+| Portability | Windows fonts, a local D-drive Python path and Windows scheduling remain environment dependencies; no container, environment lock or CI workflow was found. | Rebuild on another machine from documented sources; automate essential checks and verify rollback. |
+| Service measurements | Single-machine and historical browser checks exist; multiuser latency, memory, availability and alerts have not been measured. | Define freshness and service targets, then measure p95 latency, resources, update success, notification and recovery time. |
 
-以上是对当前实现的观察，不表示现有结果包已经发生这些所有故障。当前活动包仍通过本次一致性检查，8 项现有回归仍通过；错误路径探针发现的是现有测试尚未覆盖的情形。
+The active bundle passed consistency checks and all eight existing regression
+tests. These gaps do not mean every listed failure has occurred; the initialization
+probe exposes a case outside the current tests.
 
-Google SRE 的核心是依据用户需要设定可靠性目标，再安排工程投入。因此应先明确用户是谁、允许多旧的数据、什么响应时间可接受和失败如何发现，而不是仅增加平台组件名称。[4]
+Reliability targets should follow user needs. Define users, acceptable data age,
+response time and failure detection before selecting additional infrastructure.
+[4] A practical next step is a reproducible analysis service with versioned inputs
+and recoverable updates. Continue using Parquet and lightweight queries where
+sufficient; assess PostGIS if road or administrative polygon queries require it.
 
-较适合本项目的下一阶段产品目标是一个可复现部署、可追溯版本、可恢复更新、可供多位组员使用的道路事故分析服务。Parquet 与轻量查询层足以满足时可继续使用；需要道路/行政多边形空间查询时再评估 PostGIS。
+## Storage-layout experiment
 
-## 7. 大数据性能部分也能做得更有研究意义
+Each query/layout combination has three measured executions after warmup.
+Operating-system caches were not controlled. File count, compression and format
+also vary together, limiting causal interpretation.
 
-现有四布局实验是优点，但每种查询/布局只有 3 次测量，操作系统缓存未受控，且文件数、压缩和格式有耦合。不要把不同布局的任意小差值都称为明确性能提升。
+- Full-history monthly aggregation: unpartitioned Parquet median approximately
+  **0.558 seconds**, monthly-partitioned Parquet approximately **1.885 seconds**.
+  Monthly partitioning was approximately **3.38 times slower** for that query.
+- Recent-hotspot query: approximately **0.312 versus 0.303 seconds**. The 0.009-second
+  difference is within overlapping measurement ranges and does not establish a
+  reliable improvement.
+- Partitioning provided a larger improvement for the recent CSV query.
 
-本次重新计算发现：
+A useful extension asks when partition pruning is outweighed by small-file and
+scheduling overhead. Vary selectivity, date windows and partition granularity;
+randomize run order; increase repetitions; record plans, bytes scanned, write
+cost, peak memory and total workflow time. The objective is to establish useful
+conditions for partitioning, not universal speed claims.
 
-- 全历史月汇总：未分区 Parquet 中位数约 **0.558 秒**，按月分区约 **1.885 秒**，后者约慢 **3.38 倍**。
-- 近期热点查询：两者约 **0.312 秒** 和 **0.303 秒**，差约 0.009 秒；三次测量范围重叠，证据不足以稳定断言这点小收益。
-- 对 CSV 的近期查询，按月分区的改善明显更大。
+## Potential research directions
 
-这可以形成一个紧贴课程的技术问题：**什么查询选择率和分区粒度下，分区收益会被小文件与调度开销抵消？**
+### A. Sparsity, spatial scale and model benefit
 
-可增加不同时间窗口和过滤选择率、较粗/较细分区、随机化运行顺序、足量重复、执行计划与扫描字节、写入成本、峰值内存和总流程时间。目标是形成可靠的适用条件，而不是证明所有分布式工具总是更快。
+Determine when more complex models outperform historical methods under different
+frequencies, spatial scales and prediction objectives.
 
-## 8. 三条可选择的研究路线
+1. Retain the five-method baseline and original 2025 results unchanged.
+2. Add zero and fixed historical-hotspot baselines. Consider Poisson, negative
+   binomial or hierarchical models; zeros alone do not justify zero inflation.
+3. Compare projected 500 m, 1 km and 2 km cells and half-cell shifts. Hold area,
+   road length or another resource budget constant rather than comparing the
+   same Top 10 across unequal cell areas.
+4. Report MAE, count scores, hotspot coverage and calibration by sparsity and nation.
+5. Use outer temporal splits. Candidate selection, tuning, thresholds and feature
+   handling must not use future outcomes in each fold. Reserve a new period or
+   geography for any confirmatory claim.
 
-### 路线 A：稀疏度、空间尺度和模型收益——最贴合现有结果
+The contribution could be a reproducible statement of model applicability rather
+than a new architecture. Existing STZINB-GNN work already addresses road-level
+sparsity and uncertainty; adding a negative-binomial model or GNN name alone is
+not novel. [5]
 
-**问题：在什么事件频率、空间尺度和预测目标下，复杂模型真正优于简单历史方法？**
+### B. Publication-delay and revision-aware evaluation
 
-建议实验：
+Compare final-snapshot backtests with evaluation based on information available
+at the time. Record occurrence date, first-publication date, download time,
+provisional/final status and revisions. Use retrievable versions and state where
+historical snapshots are unavailable rather than reconstructing them without
+evidence. Attribute differences to record revisions, missing fields, boundaries
+or severity adjustments. Check version availability before committing to this
+research direction.
 
-1. 将原始五方法和原始 2025 测试结果保留不动，作为已完成的基准记录。
-2. 新实验加入全零和固定历史热点基线，比较 Poisson、负二项或带层次共享的模型；有零值并不自动证明必须用零膨胀模型。
-3. 比较米制投影下 500 米、1 千米、2 千米网格，及半格平移敏感性。网格大小不同不能只比较同样 Top 10，因为总面积预算不同；应固定巡检面积、道路长度或其他共同资源预算。
-4. 同时报告 MAE、与期望计数相符的评分、热点覆盖、预测分布校准，并按稀疏度与国家分层。
-5. 使用外层时间切分；候选格选择、调参、阈值与特征处理都不得使用各折未来结果。若声称新确认结果，应保留未用于选择的新时期或地区。
+### C. Hotspot decisions under a fixed resource budget
 
-预期贡献是一个可复现的“模型适用边界”结论，而不一定是一个全新网络。已有 STZINB-GNN 研究道路级稀疏性和不确定性，说明仅增加负二项或 GNN 名称本身不构成新颖性。[5]
+Compare forecasts with simple historical rankings under equal road-length or
+area budgets, measuring covered collisions and severe outcomes. Keep geography,
+severity coding and exposure definitions consistent. Without traffic volume or
+distance, conclusions concern count concentration rather than individual risk.
 
-### 路线 B：发布延迟与修订感知评估——工程和研究结合
+Prior research connects sparse prediction with resource allocation and response
+simulation. [6] An offline budget evaluation can test decision value without
+claiming actual reductions in collisions or emergency response time.
 
-**问题：用最终修订数据回测，和按当时真正可获得的数据评估，结论会差多少？**
+## Priorities and acceptance criteria
 
-记录发生时间、首次公开时间、下载时间、临时/最终状态与修订。利用可取得的临时和最终版本，设计版本对照；无法取得历史快照时明确限制，不能凭空复原。把不同版本的差异归因到行修订、字段缺失、边界与严重度调整等因素。
-
-该路线自然强化当前发布系统，也能解释为什么更新器显示 unchanged 并不等于没有更近的临时数据。需要先检查现有版本资料是否足够，不能提前保证它能形成论文贡献。
-
-### 路线 C：固定资源预算下的热点决策
-
-**问题：预测结果能否比简单历史排序更有效地分配有限巡检或设施评估资源？**
-
-先定义预算，例如相同道路公里数或相同区域面积，再比较可覆盖的实际事故与严重事故。使用严重新旧编码、暴露和空间范围一致的口径，区分计数集中程度与出行风险。没有交通流量或里程分母时，不宣传为每位出行者风险。
-
-已有研究把稀疏事故预测与资源分配/响应时间模拟连接，说明“预测误差”到“决策收益”是可以被独立检验的步骤。[6] 本项目可以先做透明的离线预算评估，无需直接声称真实减少事故或救援时间。
-
-## 9. 建议执行顺序与验收标准
-
-| 顺序 | 交付 | 完成标准 |
+| Priority | Deliverable | Acceptance criterion |
 |---|---|---|
-| P0：课程可提交性 | 核实最新课程规则、来源归属、组员责任与最终要求 | 团队能按获准范围提交；每人能解释自己的工作和关键设计 |
-| P0：冻结当前基线 | 输入/代码/参数/结果清单、原测试结果、指标定义 | 当前结论可复算，后续实验不会悄悄替换旧测试 |
-| P1：预测结论补强 | 全零/历史热点对照、稀疏度与国家分层、计数与决策指标 | 能准确解释何时方法更好、何时更差；不把 39.17% 解释为整体准确率 |
-| P1：新数据外部验证 | 先写新协议，再验证 2026-01 投影；临时数据单列 | 真正得到原投影的外部误差及限制，保留发布延迟说明 |
-| P1：可复现与故障恢复 | 新机器构建、错误初始化、下载截断、强制中断、损坏输入、回滚 | 失败有明确状态，旧版保持可用；恢复操作有记录 |
-| P2：性能研究 | 选择率/分区粒度实验与资源指标 | 能说明何时该分区及为什么，结论超过一次耗时对比 |
-| P2：研究深化 | 在 A/B/C 中选一条并作有边界的实验 | 有明确假设、对照、验证、局限与可复现结果，和已有文献比较 |
+| P0 | Confirm submission rules, attribution and team responsibilities | The team understands the authorized scope and can explain its work and key design decisions. |
+| P0 | Freeze the current baseline | Inputs, code, parameters, metrics and original tests can be reproduced; new experiments do not silently replace them. |
+| P1 | Strengthen forecast interpretation | Zero/historical baselines, sparsity/nation breakdowns and count/decision scores explain where methods improve or deteriorate. |
+| P1 | External validation | Freeze the protocol before testing January 2026; version provisional outcomes and document publication delay. |
+| P1 | Portability and recovery | Verify a new-machine build, initialization failures, truncated downloads, forced termination, corrupt inputs and rollback. Failures must preserve usable previous outputs and record recovery. |
+| P2 | Expand layout experiments | Establish selectivity and partition-granularity conditions with resource measurements and repeated runs. |
+| P2 | Select one research direction | State a hypothesis, controls, validation, limitations and reproducible results in relation to prior work. |
 
-对这门课，建议先把课程原型做成高质量数据工程交付，再优先研究路线 A，并使用新发布的 2026 数据作额外验证。工业路线和研究路线可以共享数据版本、评估和可复现基础；没有必要同时展开所有扩展。
+Complete the course deliverable and team reproduction first. Direction A is the
+closest extension to the present results; provisional 2026 data can support
+additional validation. Versioning and evaluation infrastructure can serve both
+reliability work and research without starting every extension at once.
 
-## 10. 证据与参考
+## References and retained evidence
 
-项目内部证据：
+Internal evidence includes the approved proposal; syllabus pages 2-3 and 6;
+`src/forecast.py`, `src/update_release.py`, `src/validate_bundle.py` and
+`src/trend_statistics.py`; the data-quality, completion and operational JSON
+records; model comparisons, monthly scores, error breakdown and stored
+predictions; and cluster validation and layout runs.
 
-- `docs/approved_proposal_2026-10-27.pdf`、用户提供的课程 syllabus 第 2—3、6 页。
-- `src/forecast.py`、`src/update_release.py`、`src/validate_bundle.py`、`src/trend_statistics.py`。
-- `outputs/data_quality.json`、`outputs/completion_validation.json`、`outputs/operational_status.json`。
-- `outputs/models/model_comparison.csv`、`error_breakdown.csv`、`monthly_scores.csv`、`backtest_predictions.csv.gz`。
-- `outputs/course_cluster/cluster_validation.json`、`layout_benchmark/runs.csv`。
-- 本次独立诊断保存在工作区 `tmp/gb_project_review_20261129/diagnostics.json`，没有作为新的模型成绩覆盖现有结果。
+Independent diagnostics are retained outside the source repository in workspace
+`tmp/gb_project_review_20261129/diagnostics.json`. They did not replace the
+original model results.
 
-外部原始资料：
-
-1. DfT. [Road safety open data](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data)：数据范围、发布时效、2026 半年临时数据及最新修订。
-2. scikit-learn 1.6. [Metrics and scoring](https://scikit-learn.org/1.6/modules/model_evaluation.html)：评分函数与预测目标的一致性。
-3. Hyndman & Athanasopoulos. [Forecasting: Principles and Practice, Chapter 5](https://otexts.com/fpp3/toolbox.html)：时间序列评估、基线与预测区间。
-4. Google SRE. [Implementing SLOs](https://sre.google/workbook/implementing-slos/)：以服务目标指导可靠性投入。
-5. Gao et al. (2023). [Uncertainty Quantification in Road-level Traffic Risk Prediction by STZINB-GNN](https://arxiv.org/abs/2307.13816)。其案例与任务范围不等同于本项目，不能直接搬用论文性能结论。
-6. Vazirizade et al. (2021). [Learning Incident Prediction Models Over Large Geographical Areas for Emergency Response Systems](https://arxiv.org/abs/2106.08307)：稀疏预测与资源分配的联合评估。
+1. DfT. [Road safety open data](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data).
+   Source scope, publication timing and provisional/final releases.
+2. scikit-learn 1.6. [Metrics and scoring](https://scikit-learn.org/1.6/modules/model_evaluation.html).
+   Scoring functions and prediction targets.
+3. Hyndman and Athanasopoulos. [Forecasting: Principles and Practice, Chapter 5](https://otexts.com/fpp3/toolbox.html).
+   Baselines, evaluation and prediction intervals.
+4. Google SRE. [Implementing SLOs](https://sre.google/workbook/implementing-slos/).
+   Service objectives and reliability priorities.
+5. Gao et al. (2023). [Uncertainty Quantification in Road-level Traffic Risk Prediction by STZINB-GNN](https://arxiv.org/abs/2307.13816).
+   Its task and case study differ from this project; reported performance does not transfer directly.
+6. Vazirizade et al. (2021). [Learning Incident Prediction Models Over Large Geographical Areas for Emergency Response Systems](https://arxiv.org/abs/2106.08307).
+   Joint evaluation of sparse predictions and resource allocation.

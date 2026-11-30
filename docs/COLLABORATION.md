@@ -41,7 +41,7 @@ Useful review targets:
 
 - Interpretation, chart labels, filters, geography names and CSV downloads.
 - Whether conclusions match the evidence and the proposal.
-- Forecast limitations, statistical explanations and the demo sequence.
+- Forecast limitations and statistical explanations.
 - The demo sequence and presentation wording.
 
 The dashboard HTML is generated. Change the source in `src/dashboard_offline.html`
@@ -61,3 +61,7 @@ items. The project is still in progress. Report preparation is deferred until
 the project work and team review are complete. Final submission and demo
 arrangements still need the group's confirmation.
 
+## Repository language
+
+Use English for documentation, comments, docstrings, interface text, filenames
+and commit messages so every team member can review changes.

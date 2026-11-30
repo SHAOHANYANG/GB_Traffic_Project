@@ -1,112 +1,120 @@
-# 批准提案逐项验收
+# Implementation status against the approved proposal
 
-## 当前复核结论（2026-11-29）
+Reviewed November 29, 2026. Scope:
+[approved proposal submitted October 27](approved_proposal_2026-10-27.pdf),
+*Great Britain Traffic Collision Analysis and Hotspot Forecasting*. Instructor
+feedback on November 4 approved the revision. The earlier NYC proposal draft is
+outside this implementation baseline.
 
-**提案十项核心目标均有实现和结果证据；不能据此宣称所有交付与最终使用验收都已经收尾。** 本节为当前状态。后文的 11 月 25 日表格是历史记录，其中网络、定时任务和浏览器验收的“待完成”已被 11 月 26 日接续记录更新，不能继续当作当前待办。
+## Current status
 
-| 提案目标 | 当前核对结果 | 主要依据 |
+The ten core objectives have implementations and retained execution evidence.
+Project development, team review and final delivery remain in progress. Report
+preparation is deferred; the earlier Word/PDF drafts were removed from the
+current shared branch and retained locally.
+
+The source download, scheduled update and Streamlit browser checks that were
+blocked on November 25 passed on November 26. The scheduled source update on
+November 29 completed with status `unchanged`. The project was published to the
+private repository `SHAOHANYANG/GB_Traffic_Project` on November 29, preserving
+both local and pre-existing remote history. Collaborator invitations await the
+two teammates' GitHub usernames.
+
+## Objectives and evidence
+
+Paths to tables and models below are relative to `outputs/tables/` and
+`outputs/models/` unless specified. Raw sources and generated evidence are excluded
+from Git; a fresh clone must rebuild them or obtain the local evidence package.
+
+| Objective | Implementation and verified result | Evidence |
 |---|---|---|
-| 1. 完整采集与清洗 | 已实现并验证：9,116,617 条有效事故记录 | `outputs/data_quality.json`、来源清单 |
-| 2. 质量与周期同步 | 已实际下载、完整重建、原子发布及运行 Windows 计划任务；11 月 29 日 09:00（纽约时间）再次更新成功，结果为 unchanged | `data/releases/source_state.json`、`outputs/operational_status.json`、`outputs/resume_validation_2026-11-26.json` |
-| 3. 历史、时间与地方分析 | 已实现：1979—2025、564 个年月、地方/城乡/道路类型与近期严重度占比 | `outputs/tables/` |
-| 4. 热点识别与钻取 | 已实现：全国/地方固定网格 Top 10 与单元月度趋势 | 热点表、仪表盘 |
-| 5. 热点变化 | 已实现：同格同月比较、持续热点、小样本与月份覆盖状态 | `hotspot_changes.csv`、地区比较表 |
-| 6. 条件与道路使用者 | 已实现：天气/照明/路面、伤亡者、行人/骑行者、车辆分别关联 | 三张 dashboard 明细表、关联质量审计 |
-| 7. 统计方法 | 已实现：占比与 Wilson 区间、关联检验、月份控制趋势、过度离散修正和多重比较 | 统计结果与 protocol |
-| 8. 一个月预测与时间回测 | 已完成：2024 选模、2025 测试、五项方法、714,240 条预测及误差/热点覆盖 | `outputs/models/`、复现验证 |
-| 9. 仪表盘与 CSV | Streamlit 六页及联动/在线地图/下载已于 11 月 26 日实测；本次补上官方地名、地名/编号搜索，并通过程序化回归；新版离线页面仍需用户刷新后确认实际使用 | `outputs/operational_status.json`、`tests/check_dashboard.py`、`tests/check_offline.cjs` |
-| 10. Spark/Hive 与性能 | 全文件分布式验证已完成：564 全国年月、229,519 地区年月组；四种布局共 48 次实验 | `outputs/course_cluster/` |
+| 1. Full acquisition and cleaning | 9,116,625 source rows; eight invalid-date exclusions; 9,116,617 unique, dated collisions. Coordinates are not required for nonspatial analysis. | `metadata/source_manifest.json`, `src/local_prepare.py`, `outputs/data_quality.json` |
+| 2. Data quality and synchronization | Header checks, full downloads and hashes, revision comparisons, isolated builds, lock, validation, atomic activation and failure retention. Actual downloads, rebuild and Windows task execution succeeded. | `src/update_release.py`, `src/release_snapshot.py`, `src/pipeline.py`, `data/releases/source_state.json`, `outputs/operational_status.json` |
+| 3. Temporal and regional analysis | 1979-2025 national, authority, urban/rural and road-type summaries; recent monthly, weekday and hourly counts; severity shares and adjustment coverage. All 564 national months reconcile. | `national_month.csv`, `authority_month.csv`, `road_context_year_decoded.csv`, `authority_day_hour.csv` |
+| 4. Hotspot identification | Fixed cells, national/local Top 10, selected-cell monthly series, concentration plots and CSV exports. Recent data contain 202,450 usable coordinates; the leading national cell has 303 collisions. | `src/analysis.py`, `app.py`, hotspot tables |
+| 5. Hotspot change | Matched cell-month comparisons, persistent Top 10, minimum-count rules and coverage flags. Incomplete authority periods do not receive definite trend labels. | `hotspot_changes.csv`, `regional_month.csv`, `regional_yoy.csv` |
+| 6. Conditions and road users | Weather, lighting, surface conditions, casualty severity, pedestrians, cyclists and vehicle categories share recent filters. Separate joins matched 256,155 casualties and 367,462 vehicles without duplicate keys or unmatched records. | Three `dashboard_*.parquet` detail tables and join-quality audit |
+| 7. Statistical methods | Severity associations and Cramer's V, Wilson intervals, Poisson year effects controlling month and observed days, extra-Poisson correction, and BH/BY multiple-comparison adjustments. | `analysis_quality.json`, `authority_ksi.csv`, `regional_trend_statistics.csv`, `trend_statistics_protocol.json` |
+| 8. One-month forecasts | 5,952 candidate cells fixed in 2021-2023; five methods selected in 2024 and tested in 2025. The trailing 12-month mean has test MAE 0.698185 and mean Top-10 overlap 39.17%. Stored evaluations contain 714,240 rows. | `src/forecast.py`, model comparisons, monthly scores, error breakdown and stored predictions |
+| 9. Dashboard and CSV | Six Streamlit views, shared recent filters, linked map/ranking/history, conditions, users, statistics, forecasts and exports. Chrome checks on November 26 passed; the standalone engine also passed programmatic checks. Name/code search covers all 353 recent authorities. | `outputs/browser_acceptance.json`, `outputs/place_search_validation.json`, `tests/check_dashboard.py`, `tests/check_offline.cjs` |
+| 10. Distributed validation and performance | Full HDFS/Spark processing and Hive equivalence checks: 564 national and 229,519 authority-month groups matched local results. Four layouts, three queries and four executions including warmup produced 48 verified benchmark records. | `outputs/course_cluster/cluster_validation.json`, `outputs/course_cluster/layout_benchmark/` |
 
-当前尚未收尾：
+## Remaining work
 
-1. 项目尚未完成，报告制作按用户要求暂缓。此前 Word/PDF 仅为草稿，已从当前共享版本撤下并保留在本地，待项目及团队复核完成后再整理。直接由 Word 导出 PDF 的流程此前未完成。
-2. GitHub 已于 11 月 29 日发布到私有仓库 `SHAOHANYANG/GB_Traffic_Project`，保留本地六次原始提交和远端既有提交。两位组员的 GitHub 用户名尚未取得，协作邀请待发送。GitHub 不是批准提案的独立分析目标，但属于用户后续要求的交付。
-3. 本次地名搜索更新的离线页面需在 Windows 浏览器重新打开确认；已有程序化检查和早先 Streamlit 浏览器验收不能替代新版离线文件的全部现场验收。
-4. 教师最后公布的提交要求、团队审核和最终提交仍需完成，不属于模型指标或单元测试可以证明的事项。
+1. Complete team review and reproduce the dashboard on the machines intended for
+   the demo. The November 29 standalone export passed headless Chrome checks for
+   all six tabs, four chart types, the Westminster filter and a CSV download.
+   Teammates still need to review it on their own machines; future exports need
+   their own acceptance checks.
+2. Obtain teammate GitHub usernames and send collaborator invitations.
+3. Resolve the technical limitations documented in
+   [PROJECT_QUALITY_REVIEW.md](PROJECT_QUALITY_REVIEW.md) within the agreed scope.
+4. Confirm the instructor's final requirements, complete the project and prepare
+   the report. Direct Word-to-PDF export previously stalled; the withdrawn draft
+   PDF used ReportLab from shared content, not a verified Word export.
+5. Review and submit final course deliverables as a team. No final Brightspace
+   submission has been made by this workflow.
 
-地名检索已覆盖近期全部 353 个地区。补充来源及 2025 年边界说明保存于 `metadata/authority_name_updates.json`，检索与数据筛选回归保存于 `outputs/place_search_validation.json`；查询不存在的地名不会悄悄清空或切换已选地区。
+## Implementation details
 
-技术调整仍沿用提案允许的说明：使用 Streamlit/Plotly/Parquet 提供空间分析，未部署 PostGIS；补充伤亡者和车辆按近期分析范围使用；性能计时来自 Spark SQL，Hive 用于等价汇总验证。不能声称提案列出的每一个候选技术都已部署。
+The complete pipeline runs source manifests, preparation, summaries, independent
+SQL validation, supplementary joins, regional comparisons, statistics, forecast
+backtesting and bundle checks in sequence. Candidate releases are activated only
+after validation. Repeated activation preserves pointer bytes; invalid hashes
+and tampered severity summaries are rejected without changing the active release.
 
-## 2026-11-26 接续验收更新
+Hotspot annual comparisons require all 24 source months in 2024-2025. Authorities
+with fewer observed months are marked incomplete. Daily validation reconciles
+nine recent measures, map totals, supplement keys and model outputs.
 
-下文保留 11 月 25 日逐项审计。原来列出的来源联网、实际下载发布、Windows 定时任务及 Streamlit 浏览器验收现已完成：完整重建与发布成功，实际计划任务运行退出码为 0，Chrome 六页及在线地图、筛选、网格选择和 CSV 下载均已操作核验。详见 [接续记录](CHECKPOINT.md) 和 `outputs/operational_status.json`。
+Authority labels use official names alongside stable codes. Additional references
+and 2025 boundary notes are in `metadata/authority_name_updates.json`. An unmatched
+place search does not silently change the selected authority.
 
-仍需完成：用户指定 GitHub 仓库后发布；直接 Word 导出 PDF 并更新原报告的运行状态段落；教师最终要求与组员确认。原报告仍是 11 月 25 日版本。单文件 HTML 已更新并通过内嵌数据测试，但浏览器 file 协议访问被阻止，其现场打开测试仍未完成。没有重新操作课程云端表，也没有代交课程作业。
+The proposal allows adjustments for the course environment. The implementation
+uses Streamlit, Plotly and Parquet rather than a separate PostgreSQL/PostGIS
+service. Full historical processing applies to the collision table; casualty and
+vehicle joins use 2024-2025 observations from the five-year supplements. The
+course environment is Dataproc/HDFS/Spark/Hive. Hive provides independent
+aggregate validation; reported performance timings come from Spark SQL. Local
+Pandas/Arrow reproduction is an additional check, not a replacement for cluster
+evidence. No AWS or Kubernetes deployment is claimed.
 
-核对日期：2026-11-25（纽约时间）。依据：`approved_proposal_2026-10-27.pdf`。本次核对对象是英国 Great Britain STATS19 项目；此前纽约事故项目的草案不作为验收标准。
+## Interpretation limits
 
-## 结论
+- Counts measure police-reported injury collisions, without traffic volume,
+  trips or distance as exposure. They are not individual travel-risk estimates.
+- The 2.24% raw rural increase is not a confirmed significant increase after
+  month adjustment, overdispersion and multiple-comparison corrections.
+- Collision severity shares use collisions with known severity as their
+  denominator. Fatal casualties and fatal collisions are different quantities.
+- Adjusted severity uses available DfT probabilities and reports coverage.
+  Historical authority boundaries and recording methods are not harmonized.
+- `present_in_final_release` records observations in a frozen source; it does not
+  prove complete authority reporting or rule out future revisions.
+- The January 2026 projection uses final data through December 2025. It is an
+  occurrence-date projection; backtesting does not reproduce historical release
+  delays or establish real-time operational performance.
+- Mean Top-10 overlap of 39.17% is not overall prediction accuracy. The predicted
+  Top 10 covers approximately 1.01% of national geolocated collisions.
+- Zero forecasts can have lower MAE in sparse cells. Results must retain that
+  comparison rather than describing every cell as benefiting from the model.
+- Benchmark timings depend on query selection, partition layout, file count,
+  compression and caches. Neither distributed processing nor Parquet is faster
+  under every workload.
 
-提案中的数据处理、分析、热点、统计、预测、仪表盘和分布式验证均有实现和实际数据结果。本次补齐了道路条件与道路使用者的交互页面、共享筛选、统计趋势模型、完整发布流程、离线交互仪表盘及对应校验。
+## Validation records
 
-**尚不能宣称整个项目已无条件完成：真实联网更新、Windows 定时任务安装和浏览器现场演示仍需在允许网络与相关权限的环境验收；GitHub 远端发布尚未完成。** 前两项属于提案的数据同步运行验收。现有数据分析结果不依赖这些外部步骤。老师最终提交入口、格式和组员确认也不能由代码测试替代。
+| Record | Scope |
+|---|---|
+| `outputs/bundle_validation.json` | Main aggregates, daily details, supplements and forecast consistency |
+| `outputs/dashboard_validation.json` | Streamlit six-view, national and local filter integration |
+| `outputs/completion_validation.json` | Full reproduction, comparison, activation idempotence, rollback and regression checks |
+| `outputs/operational_status.json` | Real source update, task execution and browser acceptance |
+| `outputs/resume_validation_2026-11-26.json` | November 26 validation summary |
+| `outputs/pipeline.log` | Complete pipeline execution |
+| `tests/test_project.py` | Repeatable boundary and update-failure tests |
+| `docs/DATA_DICTIONARY.md` | Units, denominators, missing data, time windows and cell definitions |
 
-## 十项目标与证据
-
-| 提案目标 | 当前交付 | 结果与主要证据 | 状态 |
-|---|---|---|---|
-| 1. 全量采集与清洗 | 原始文件保留；文件大小、行数及 SHA-256；完整历史去重、日期/时间解析、缺失与代码处理 | `metadata/source_manifest.json`、`src/local_prepare.py`、`outputs/data_quality.json`；9,116,625 原始记录，8 条缺日期，9,116,617 条有效日期且唯一的碰撞记录；无坐标记录仍参与非地图汇总 | 已实现并验证 |
-| 2. 数据质量与同步 | 来源检查、完整下载、历史修订对比、独立候选目录、锁、原子发布、失败回退；分别记录检查和下载时间、最新事故日期；缺月份和末月不完整标记 | `src/update_release.py`、`src/release_snapshot.py`、`src/pipeline.py`、`install_update_task.ps1`；实际来源检查因网络权限失败，安装任务因 CIM 权限失败；受控测试验证截断下载、并发和失败不影响现行指针 | 代码及失败路径已验证；真实联网和定时执行待验收 |
-| 3. 时间与地区分析 | 1979—2025 全国、地方、城乡和道路类型；近期月、星期、小时的事故数与严重占比；已知结果分母和调整严重度覆盖 | `national_month.csv`、`authority_month.csv`、`road_context_year_decoded.csv`、`authority_day_hour.csv`；564 个观察月份；历史地区选择保留 legacy 代码 | 已实现并验证 |
-| 4. 热点识别 | 固定经纬度网格、全国与地区 Top 10、选中网格月度钻取、浓度图与 CSV | `src/analysis.py`、`app.py`；近期 202,452 起事故中 202,450 起可定位，全国最高网格 303 起 | 已实现并验证 |
-| 5. 热点变化 | 同一网格的月度序列、持续 Top 10、升降和小样本标记；地区观察月份不足则标记完整性问题 | `hotspot_changes.csv`、`regional_month.csv`、`regional_yoy.csv`；每年不足 10 起的网格不标稳定涨跌；两个年度的比较窗口明确固定 | 已实现并验证 |
-| 6. 条件与道路使用者 | 天气、照明、路面；人员伤亡与事故严重度；独立关联伤亡者与车辆；行人、骑行者、车辆分类及对应导出 | `dashboard_collisions.parquet`、`dashboard_casualty.parquet`、`dashboard_vehicle.parquet`；匹配 256,155 条伤亡者和 367,462 条车辆记录，均无未匹配与重复键；关联不相乘 | 已实现并验证 |
-| 7. 统计分析 | 地区严重程度关联检验、Cramer's V、筛选范围内 Wilson 区间；月份控制的 Poisson 年度变化、过度离散修正、BH 与 BY 校正 | `analysis_quality.json`、`authority_ksi.csv`、`regional_trend_statistics.csv`、`trend_statistics_protocol.json` | 已实现并验证 |
-| 8. 预测与回测 | 仅历史可用特征，时间顺序训练；三项基线、Poisson 与梯度提升；MAE、RMSE、Top 10 与事故覆盖；误差分层；明确截止与目标月 | 2021—2023 固定 5,952 网格；2024 选模型；2025 测试。选中过去 12 月均值，MAE 0.698185，Top 10 重合率 39.17%；714,240 条回测预测；2026-01 为未验证推算 | 已实现并验证 |
-| 9. 交互仪表盘 | 六个页面；日期与地区共享筛选、地图/排名/网格历史联动、伤亡与条件、统计、模型结果、CSV；可直接打开的自包含 HTML | `app.py`、`src/export_dashboard.py`、`outputs/GB_STATS19_Dashboard.html`；AppTest 检查六页和 E09000033 的 2025 年第一季度 235 起事故；离线 JavaScript 筛选与 Python 总量核对 | 功能及数据一致性已验证；当前工具无法进行真实浏览器点击/截图验收 |
-| 10. 全量分布式验证与性能 | NYU Dataproc 上完整 HDFS 文件、Spark 清洗与 Hive 等价汇总；四种 CSV/Parquet 布局的相同查询、输出相等校验、尺寸/写入/查询耗时 | `outputs/course_cluster/cluster_validation.json`；全国 564 个年月、地区 229,519 个年月组与本地结果一致。四布局 × 三查询 × 四执行 = 48 次记录；计时原始记录在 `layout_benchmark/` | 已完成；性能数字来自 Spark SQL，Hive 用于独立结果校验 |
-
-以上相对路径默认以项目根目录为起点；表和模型分别位于 `outputs/tables/`、`outputs/models/`。
-
-## 本次实质补全
-
-1. **把提案要求接入仪表盘。** 天气、照明、路面和道路使用者分类不再只是磁盘上的汇总表，现已支持与主视图相同的日期和地区筛选，并导出该范围的结果。严重度占比显示已知严重度分母与 Wilson 区间。
-2. **补上趋势统计，而非只展示同比标签。** 使用 24 个月的 Poisson 模型、月份固定效应和日数 offset；对过度离散放大标准误，并提供 BH 与 BY 多重比较校正。全国、城乡、国家与地方都输出估计或资料不足状态。
-3. **补齐从原始文件到发布的入口。** `pipeline.py` 顺序完成来源建档、清洗、汇总、独立 SQL 校验、分析、地区比较、趋势统计、回测与交付校验。候选结果通过后才允许切换仪表盘指针。
-4. **强化不完整数据处理。** 热点年度比较要求来源中存在 24 个报告月份。地方月份不足会单独标记，推断性涨跌字段留空，不把其当作确定的零事故。
-5. **制作完整离线交互版。** HTML 内嵌数据与绘图库，包含日期/地区筛选、排名、网格月度钻取、历史代码选择、条件和道路使用者、统计及预测结果，也可导出 CSV。离线空间图使用经纬度坐标，无需下载地图瓦片。
-6. **更新英文 Word/PDF 报告与运行文档。** 报告统一使用实际输出，说明简单模型的表现、稀疏网格下的零预测对照、统计不确定性、性能实验边界和真实更新限制。
-
-## 对提案技术选择的说明
-
-- 批准提案明确允许按课程环境调整技术。本实现采用 Streamlit、Plotly 和 Parquet 聚合结果，没有另建 PostgreSQL/PostGIS 服务。固定网格、联动、钻取与导出功能已经实现。
-- 提案要求完整处理的 1.53 GB 文件是碰撞主表。完整碰撞历史已实际处理；伤亡者和车辆分析需要的 2024—2025 记录取自同一来源的近五年文件，没有宣称处理了它们各自全部历史。
-- 课程分布式环境为 GCP Dataproc/HDFS/Spark/Hive。没有额外部署 AWS 或 Kubernetes；批准提案也没有要求它们。
-- 使用一年固定验证、一年固定测试和滚动一步预测。提案允许提前一或两个月，本项目实现的是提前一个月。
-- 全量分布式证据已经保留。本地 Pandas/Arrow 流式重建用于复现和校验，不会替代或伪造 Spark/Hive 的课程执行记录。
-- PDF 使用与 Word 相同的报告内容独立排版生成；当前环境的 Word COM 导出不可用。`report/build_notes.json` 如实记录此点，两个文件不是通过可用的 Word 导出链生成。
-
-## 必须保留的结果边界
-
-- 事故数代表警方记录的人身伤害碰撞集中程度。没有交通流量、旅程数或距离分母，不能解释为每位出行者的风险。
-- 2024—2025 的农村原始事故数增加约 2.24%，但月份调整、过度离散和多重比较后，不能写成已经确认的显著上升。
-- 严重/死亡事故占比的分母是严重度已知的事故。个体死亡伤亡者数与发生死亡的事故数不同，不能混用。
-- DfT 严重度调整值只在有可用概率的范围内使用，保留其覆盖分母；历史地方行政边界和记录方式变化不等于已经做了统一边界重建。
-- `present_in_final_release` 表示该月存在于冻结版本，不能保证警方没有漏报、所有地方都完整，或未来不会修订。
-- 2026-01 推算基于截至 2025-12 的冻结数据，不是 2026 年 11 月的实时预测。历史回测没有复原当时发布延迟。
-- 39.17% 是平均 Top 10 重合率；选中模型的预测 Top 10 只覆盖约 1.01% 的全国可定位事故，不能宣传为整体事故预测准确率。
-- 稀疏网格中，零预测在 MAE 上可能优于所选方法，报告保留了该对照。
-- 性能实验报告实际耗时、数据量、文件数与缓存限制；不把分布式处理或 Parquet 描述成在所有情况下都更快。
-
-## 尚待外部环境验收的具体动作
-
-| 待验收项 | 已有交付 | 在可用环境中的操作/验收 |
-|---|---|---|
-| 官方来源联网检查 | `src/update_release.py --check-only`、错误状态日志 | 检查成功后核对 `source_state.json` 中 `last_successful_check_at`；不能把一次失败检查当成官方无更新 |
-| 实际下载与发布 | `update_release.cmd`、隔离构建与原子激活 | 执行完整更新，记录下载成功时间；新内容通过完整流水线后才切换活动版本；没有变化也应记录成功检查 |
-| 周期执行 | `install_update_task.ps1` | 在用户正常 Windows 会话注册每周任务，检查下一次运行时间与一次实际运行结果；本环境安装已因 CIM 访问权限失败 |
-| 现场演示 | `start_dashboard.cmd`、独立 HTML | 浏览器实际打开，检查六页、地图缩放、筛选、网格选择和 CSV 下载；当前会话只有程序化测试，未虚称已经看过浏览器页面 |
-| GitHub 远端 | 本地 Git 代码与文档，敏感/大数据已忽略 | 网络和账号可用后创建或连接用户指定仓库再推送；当前没有已成功发布的远端 URL |
-| 最终提交 | 英文报告、证据与完整项目包 | 对照老师届时公布的报告/演示入口与命名要求，组员审核后提交；此处没有代替用户向课程系统提交 |
-
-## 验收文件
-
-- `outputs/bundle_validation.json`：结果包关键表、补充记录与预测交付一致性。
-- `outputs/dashboard_validation.json`：Streamlit 六页、全国及地方筛选检查。
-- `outputs/completion_validation.json`：本次全量重建、原有结果对照、发布幂等与回退、回归测试及离线引擎检查汇总。
-- `outputs/pipeline.log`：完整入口实际执行记录。
-- `tests/test_project.py`：可重复运行的关键边界与更新故障测试。
-- `docs/DATA_DICTIONARY.md`：字段、分母、缺失、时间和网格定义。
-
-**验收原则：用实际文件和测试结果证明已完成项；将环境阻塞和未验证的运行步骤明确列出，不以“完美”或“全部完成”替代证据。**
+Use these records for specific completion claims. Earlier permission failures and
+subsequent successful operations are dated in [CHECKPOINT.md](CHECKPOINT.md).
