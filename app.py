@@ -10,7 +10,7 @@ import plotly.express as px
 import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from src.dashboard_data import select, severity_summary
-from src.authority_names import load_authority_names, authority_label, matching_authorities
+from src.authority_names import load_authority_names, load_authority_notes, authority_label, matching_authorities
 
 
 PROJECT = Path(__file__).resolve().parent
@@ -72,6 +72,7 @@ if source_state.is_file():
 st.markdown("Counts describe police-reported injury collisions on public roads.")
 minimum, maximum = daily.collision_date.min().date(), daily.collision_date.max().date()
 authority_names = load_authority_names(TABLES)
+authority_notes = load_authority_notes()
 place_query = st.sidebar.text_input("Find a place or code", placeholder="e.g. Westminster or E06000001", key="authority_search")
 matches = matching_authorities(daily.authority.unique(), authority_names, place_query)
 authority_options = [GB, *matches]
@@ -84,6 +85,8 @@ authority = st.sidebar.selectbox("Local authority", authority_options,
 if place_query:
     st.sidebar.caption(f"{len(matches)} matching areas. Select an area above to apply. Your current selection remains available.")
 st.sidebar.caption(f"Selected: {authority_label(authority, authority_names)}")
+if authority in authority_notes:
+    st.sidebar.info(authority_notes[authority])
 dates = st.sidebar.date_input("Collision dates", (minimum, maximum), min_value=minimum, max_value=maximum,
                               key="date_range")
 online_basemap = st.sidebar.checkbox("Use online basemap", value=True, key="online_basemap")
@@ -238,6 +241,8 @@ with context:
     historical_authority = st.selectbox("Historical local authority", historical_options,
                                         index=historical_options.index(authority),
                                         format_func=lambda code: authority_label(code, authority_names))
+    if historical_authority in authority_notes:
+        st.info(authority_notes[historical_authority])
     if historical_authority != GB:
         historical = historical[historical.authority.eq(historical_authority)]
     category = st.selectbox("Historical grouping", ["road_type_label", "urban_or_rural_area_label"],

@@ -1,0 +1,26 @@
+[
+  {
+    "code": "E08000038",
+    "name": "Barnsley",
+    "note": "2025 boundary: replaces E08000016. Earlier and later areas remain separate.",
+    "source": "https://www.ons.gov.uk/explore-local-statistics/areas/E08000038-barnsley"
+  },
+  {
+    "code": "E08000016",
+    "name": "Barnsley",
+    "note": "Previous boundary: replaced by E08000038 in 2025. Earlier and later areas remain separate.",
+    "source": "https://www.ons.gov.uk/explore-local-statistics/areas/E08000038-barnsley"
+  },
+  {
+    "code": "E08000039",
+    "name": "Sheffield",
+    "note": "2025 boundary: replaces E08000019. Earlier and later areas remain separate.",
+    "source": "https://www.ons.gov.uk/explore-local-statistics/areas/E08000039-sheffield"
+  },
+  {
+    "code": "E08000019",
+    "name": "Sheffield",
+    "note": "Previous boundary: replaced by E08000039 in 2025. Earlier and later areas remain separate.",
+    "source": "https://www.ons.gov.uk/explore-local-statistics/areas/E08000039-sheffield"
+  }
+]

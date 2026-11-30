@@ -1,12 +1,22 @@
 """Look up reported authority codes using the release's official DfT codebook."""
 
 import csv
+import json
 from pathlib import Path
 import re
 import unicodedata
 
 
 GB = "Great Britain"
+
+
+def authority_updates():
+    path = Path(__file__).resolve().parents[1] / "metadata/authority_name_updates.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+
+def load_authority_notes():
+    return {row["code"]: row["note"] for row in authority_updates()}
 
 
 def load_authority_names(tables: Path):
@@ -21,6 +31,7 @@ def load_authority_names(tables: Path):
                     names[row["code"]] = row["label"]
                 elif row["field"] == "local_authority_district":
                     names[f"legacy:{row['code']}"] = row["label"]
+    names.update({row["code"]: row["name"] for row in authority_updates()})
     return names
 
 

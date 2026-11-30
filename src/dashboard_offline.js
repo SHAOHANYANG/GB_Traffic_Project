@@ -153,7 +153,8 @@ async function startDashboard() {
         table('hotspot-change',change?[change]:[],['count_2024','count_2025','direction','months_higher','months_lower','persistent_top10_both_years','coverage_status']);
     }
     function render() {
-        element('authority-selected').textContent=`Selected: ${authorityLabel(authority.value,authorityNames)}`;
+        const note=(data.authority_notes || {})[authority.value];
+        element('authority-selected').textContent=`Selected: ${authorityLabel(authority.value,authorityNames)}${note ? '. '+note : ''}`;
         const start=element('start').value;
         const end=element('end').value;
         if (!start || !end || start>end || start<data.start || end>data.end) {

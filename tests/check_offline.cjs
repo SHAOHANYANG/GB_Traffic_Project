@@ -17,6 +17,10 @@ assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'HART
 assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'stockton on tees'),['E06000004']);
 assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'E09000033'),['E09000033']);
 assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'no such place exists'),[]);
+assert.equal(data.authority_names.E08000038,'Barnsley');
+assert.equal(data.authority_names.E08000039,'Sheffield');
+assert.ok(data.authority_notes.E08000038.includes('2025'));
+assert.ok(data.authorities.every(code=>data.authority_names[code]),'Every recent authority needs a readable name');
 const national = selectRows(data,'2024-01-01','2025-12-31','Great Britain');
 assert.equal(national.filter(row=>row[2]!==null).length,202450);
 assert.equal(rankHotspots(national)[0].collisions,303);
