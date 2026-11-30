@@ -5,6 +5,9 @@
 This repository contains the current working draft for the group project.
 Please review the dashboard, source code and report before final submission.
 
+The [team repository](https://github.com/SHAOHANYANG/GB_Traffic_Project) is private.
+Invited collaborators can review and edit it after accepting their invitations.
+
 ### Open the dashboard without installing Python
 
 1. Select **Code > Download ZIP**, then extract the ZIP.
