@@ -38,6 +38,8 @@ def content(output, cluster):
     trends = read_csv(output / "tables/regional_trend_statistics.csv")
     forecast = [row for row in read_csv(output / "models/model_comparison.csv") if row["phase"] == "test"]
     protocol = read_json(output / "models/protocol.json")
+    operational_path = output / "operational_status.json"
+    operational = read_json(operational_path) if operational_path.is_file() else {}
     selected = next(row for row in forecast if row["model"] == protocol["selected_on_validation_mae"])
     regional = [row for row in read_csv(output / "tables/regional_yoy.csv") if row["scope"] in {"country", "urban_rural"}
                 and row['region'] in {'England', 'Scotland', 'Wales', 'Urban', 'Rural'}]
@@ -218,6 +220,9 @@ def content(output, cluster):
              "offline plots use longitude/latitude axes rather than external map tiles. The Streamlit "
              "dashboard additionally supports online basemaps when available. Historical, annual-change "
              "and forecast views explicitly state their fixed or all-year windows.")
+    p(sixth, "Authority selectors display official place names alongside stable identifiers and support "
+             "name or code searches. ONS-sourced notices identify the 2025 Barnsley and Sheffield boundary "
+             "changes. Earlier and later identifiers remain separate; adding readable labels does not harmonize boundaries.")
     sixth.append(('heading2', 'Atomic updates and failure handling'))
     p(sixth, "The updater checks the source, downloads complete files into a dated candidate directory, "
              "checks response lengths and hashes, compares collision IDs and shared-field revisions, and "
@@ -227,17 +232,29 @@ def content(output, cluster):
              "A lock prevents concurrent updates; failures preserve the active pointer and record an error.")
     p(sixth, "Update state separates last source check, last successful download, active snapshot and "
              "latest collision date. Monthly coverage distinguishes observed, absent and partial final months. "
-             "It does not prove that a police return is complete. A weekly Windows scheduler installer and "
-             "manual update launcher are included. Actual source checking/downloads are blocked by this "
-             "execution environment's network permissions, and Task Scheduler registration is denied. "
-             "Neither unattended operation nor a newly fetched source release is claimed.")
+             "It does not prove that a police return is complete. A weekly Windows scheduler and manual "
+             "update launcher support the validated release workflow.")
+    scheduler = operational.get('scheduler', {})
+    source_check = operational.get('source_check', {})
+    if (scheduler.get('installed') and scheduler.get('last_task_result') == 0
+            and source_check.get('last_successful_fetch_at')):
+        p(sixth, "Recorded operational acceptance confirms a successful official full download, isolated "
+                 "rebuild and release activation. The installed Windows scheduled task executed with exit "
+                 "code 0. Later checks returned unchanged for the active collision snapshot. These records "
+                 "supersede the earlier network and scheduler permission failures; they do not establish "
+                 "that a future revised dataset will require no maintenance.")
+    else:
+        p(sixth, "The included operational evidence does not confirm both a successful source download "
+                 "and a successful scheduled run. Real network and scheduled execution remain unverified "
+                 "for this report build.")
     sixth.append(('heading2', 'Verification and remaining limits'))
     p(sixth, "The full local entry point rebuilds the original inputs; bundle reconciliation, dashboard "
              "AppTest and regression tests cover date boundaries, unknown severity, seasonal estimates, "
              "snapshot revisions, concurrency, truncated downloads and publication rollback. Offline "
-             "JavaScript filter totals reconcile to the corresponding Python outputs. These checks do not "
-             "replace a final visual demonstration on the user's browser or acceptance against any later "
-             "instructor submission instructions. GitHub publication remains separate from the completed local repository.")
+             "JavaScript filter totals reconcile to the corresponding Python outputs. Recorded Chrome "
+             "acceptance covers the six Streamlit tabs, online maps, filters and CSV download. The revised "
+             "offline file still needs complete end-user visual acceptance. Instructor submission rules "
+             "and team review remain separate; GitHub publication is pending.")
     p(sixth, "Source: Department for Transport, Road safety open data (STATS19 collision, casualty and "
              "vehicle files, official codebook and severity guidance). "
              "https://www.gov.uk/government/statistical-data-sets/road-safety-open-data")
