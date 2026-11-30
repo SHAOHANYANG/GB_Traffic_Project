@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from plotly.offline import get_plotlyjs
+from authority_names import load_authority_names
 
 
 def serializable(frame):
@@ -31,6 +32,7 @@ def payload(output):
     result = dict(sha=sha, latest=quality["max_date"], start=collisions.collision_date.min(), end=collisions.collision_date.max(),
                   authorities=sorted(collisions.authority.unique().tolist()), fields=fields,
                   collisions=json.loads(collisions[fields].to_json(orient="values")))
+    result["authority_names"] = load_authority_names(tables)
     for kind, key in (("casualty", "casualties"), ("vehicle", "vehicles")):
         frame = pd.read_parquet(tables / f"dashboard_{kind}.parquet")
         if set(frame.snapshot_sha256) != {sha}:

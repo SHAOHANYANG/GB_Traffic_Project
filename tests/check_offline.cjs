@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const assert = require('node:assert/strict');
-const {selectRows,summarizeRows,rankHotspots,supplementRows} = require('../src/dashboard_offline.js');
+const {selectRows,summarizeRows,rankHotspots,supplementRows,authorityLabel,matchingAuthorities} = require('../src/dashboard_offline.js');
 const filename = process.argv[2] || path.join(__dirname,'../outputs/GB_STATS19_Dashboard.html');
 const html = fs.readFileSync(filename,'utf8');
 const embedded = html.match(/<script id="payload" type="application\/octet-stream">([A-Za-z0-9+/=]+)<\/script>/);
@@ -12,6 +12,11 @@ const data = JSON.parse(zlib.gunzipSync(Buffer.from(embedded[1],'base64')).toStr
 assert.equal(data.sha,'7b80a3a8d9df7b54633a4019e73c8512ca052b166ca2afac0fff4d1448565edc',
     'This integration fixture covers the approved frozen collision release');
 assert.equal(data.collisions.length,202452);
+assert.equal(authorityLabel('E06000001',data.authority_names),'Hartlepool (E06000001)');
+assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'HARTLEPOOL'),['E06000001']);
+assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'stockton on tees'),['E06000004']);
+assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'E09000033'),['E09000033']);
+assert.deepEqual(matchingAuthorities(data.authorities,data.authority_names,'no such place exists'),[]);
 const national = selectRows(data,'2024-01-01','2025-12-31','Great Britain');
 assert.equal(national.filter(row=>row[2]!==null).length,202450);
 assert.equal(rankHotspots(national)[0].collisions,303);

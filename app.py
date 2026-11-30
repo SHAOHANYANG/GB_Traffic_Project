@@ -10,6 +10,7 @@ import plotly.express as px
 import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from src.dashboard_data import select, severity_summary
+from src.authority_names import load_authority_names, authority_label, matching_authorities
 
 
 PROJECT = Path(__file__).resolve().parent
@@ -46,7 +47,8 @@ def read_details(path, version):
 
 
 def download_selection(label, frame, filename):
-    export = frame.assign(authority_filter=authority, start_date=start, end_date=end, snapshot_sha256=version)
+    export = frame.assign(authority_filter=authority, authority_name=authority_names.get(authority, authority),
+                          start_date=start, end_date=end, snapshot_sha256=version)
     st.download_button(label, export.to_csv(index=False), filename, "text/csv")
 
 
@@ -69,7 +71,19 @@ if source_state.is_file():
     st.caption(f"Source check {update_state.get('last_checked_at', 'unavailable')} · Status {update_state.get('status', 'unavailable')} · Last successful download {update_state.get('last_successful_fetch_at', 'unavailable')}")
 st.markdown("Counts describe police-reported injury collisions on public roads.")
 minimum, maximum = daily.collision_date.min().date(), daily.collision_date.max().date()
-authority = st.sidebar.selectbox("Local authority (reported code)", [GB, *sorted(daily.authority.unique())], key="authority")
+authority_names = load_authority_names(TABLES)
+place_query = st.sidebar.text_input("Find a place or code", placeholder="e.g. Westminster or E06000001", key="authority_search")
+matches = matching_authorities(daily.authority.unique(), authority_names, place_query)
+authority_options = [GB, *matches]
+current_authority = st.session_state.get("authority", GB)
+if current_authority in set(daily.authority) and current_authority not in authority_options:
+    authority_options.insert(1, current_authority)
+authority = st.sidebar.selectbox("Local authority", authority_options,
+                                  index=authority_options.index(current_authority) if current_authority in authority_options else 0,
+                                  format_func=lambda code: authority_label(code, authority_names), key="authority")
+if place_query:
+    st.sidebar.caption(f"{len(matches)} matching areas. Select an area above to apply. Your current selection remains available.")
+st.sidebar.caption(f"Selected: {authority_label(authority, authority_names)}")
 dates = st.sidebar.date_input("Collision dates", (minimum, maximum), min_value=minimum, max_value=maximum,
                               key="date_range")
 online_basemap = st.sidebar.checkbox("Use online basemap", value=True, key="online_basemap")
@@ -220,9 +234,10 @@ with context:
                        "national_annual.csv", "text/csv")
     st.subheader("Historical local and road comparisons")
     historical = load_table("road_context_year_decoded", version)
-    historical_options = [GB, *sorted(historical.authority.unique())]
-    historical_authority = st.selectbox("Historical authority code", historical_options,
-                                        index=historical_options.index(authority))
+    historical_options = [GB, *matching_authorities(historical.authority.unique(), authority_names)]
+    historical_authority = st.selectbox("Historical local authority", historical_options,
+                                        index=historical_options.index(authority),
+                                        format_func=lambda code: authority_label(code, authority_names))
     if historical_authority != GB:
         historical = historical[historical.authority.eq(historical_authority)]
     category = st.selectbox("Historical grouping", ["road_type_label", "urban_or_rural_area_label"],

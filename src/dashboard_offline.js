@@ -1,4 +1,21 @@
 /* The standalone dashboard reads only its embedded, frozen release. */
+function authorityLabel(code, names) {
+    if (code === 'Great Britain') return 'Great Britain — all areas';
+    return names[code] ? `${names[code]} (${code})` : code;
+}
+
+function placeSearchText(value) {
+    return String(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
+        .replace(/[^\p{L}\p{N}_]+/gu,' ').trim();
+}
+
+function matchingAuthorities(codes, names, query='') {
+    const terms=placeSearchText(query).split(/\s+/).filter(Boolean);
+    return [...new Set(codes)].filter(code=>code!=='Great Britain' &&
+        terms.every(term=>placeSearchText(`${names[code] || ''} ${code}`).includes(term)))
+        .sort((a,b)=>(names[a] || a).localeCompare(names[b] || b,'en',{sensitivity:'base'}) || a.localeCompare(b));
+}
+
 function selectRows(data, start, end, authority) {
     return data.collisions.filter(row => row[0] >= start && row[0] <= end && (authority === 'Great Britain' || row[1] === authority));
 }
@@ -51,7 +68,7 @@ function supplementRows(data, key, start, end, authority) {
     return [...groups.values()].sort((a,b) => b.records-a.records);
 }
 
-if (typeof module !== 'undefined') module.exports = {selectRows, summarizeRows, rankHotspots, supplementRows};
+if (typeof module !== 'undefined') module.exports = {selectRows, summarizeRows, rankHotspots, supplementRows, authorityLabel, matchingAuthorities};
 
 async function startDashboard() {
     const bytes = Uint8Array.from(atob(document.getElementById('payload').textContent), character => character.charCodeAt(0));
@@ -60,17 +77,27 @@ async function startDashboard() {
     const element = id => document.getElementById(id);
     const number = value => typeof value==='number' ? value.toLocaleString(undefined,{maximumFractionDigits:3}) : String(value ?? '');
     const authority = element('authority');
-    for (const code of data.authorities) {
-        const option = document.createElement('option');
-        option.value=code;
-        option.textContent=code;
-        authority.appendChild(option);
-    }
-    for (const code of [...new Set(data.history.map(row=>row.scope))].filter(code=>code!=='Great Britain').sort()) {
+    const authorityNames=data.authority_names || {};
+    function authorityOption(code) {
         const option=document.createElement('option');
-        option.value=code;option.textContent=code;
-        element('history-authority').appendChild(option);
+        option.value=code;option.textContent=authorityLabel(code,authorityNames);return option;
     }
+    function refreshAuthorityOptions() {
+        const query=element('authority-search').value;
+        const selected=authority.value || 'Great Britain';
+        const matches=matchingAuthorities(data.authorities,authorityNames,query);
+        const options=['Great Britain',...matches];
+        if (!options.includes(selected)) options.splice(1,0,selected);
+        authority.replaceChildren(...options.map(authorityOption));
+        authority.value=selected;
+        element('authority-results').textContent=query.trim()
+            ? `${matches.length} matching areas. Select an area below to apply. Current selection stays available.`
+            : 'Search by official place name or authority code.';
+    }
+    refreshAuthorityOptions();
+    element('authority-search').addEventListener('input',refreshAuthorityOptions);
+    for (const code of matchingAuthorities(data.history.map(row=>row.scope),authorityNames))
+        element('history-authority').appendChild(authorityOption(code));
     authority.addEventListener('change',()=>{element('history-authority').value=authority.value;});
     element('start').value=data.start;
     element('end').value=data.end;
@@ -96,7 +123,8 @@ async function startDashboard() {
     }
     const downloads = {};
     function download(id, rows, metadata=true) {
-        downloads[id] = metadata ? rows.map(row => ({...row, authority_filter:authority.value,start_date:element('start').value,
+        downloads[id] = metadata ? rows.map(row => ({...row, authority_filter:authority.value,
+            authority_name:authorityNames[authority.value] || authority.value,start_date:element('start').value,
             end_date:element('end').value,snapshot_sha256:data.sha})) : rows.map(row=>({...row,snapshot_sha256:data.sha}));
     }
     for (const button of document.querySelectorAll('[data-download]')) button.addEventListener('click',() => {
@@ -125,6 +153,7 @@ async function startDashboard() {
         table('hotspot-change',change?[change]:[],['count_2024','count_2025','direction','months_higher','months_lower','persistent_top10_both_years','coverage_status']);
     }
     function render() {
+        element('authority-selected').textContent=`Selected: ${authorityLabel(authority.value,authorityNames)}`;
         const start=element('start').value;
         const end=element('end').value;
         if (!start || !end || start>end || start<data.start || end>data.end) {
