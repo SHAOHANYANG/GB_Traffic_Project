@@ -1,5 +1,86 @@
 # Great Britain Traffic Collision Analysis and Hotspot Forecasting
 
+## Team review - 29 November 2026
+
+This repository contains the current working draft for the group project.
+Please review the dashboard, source code and report before final submission.
+
+### Open the dashboard without installing Python
+
+1. Select **Code > Download ZIP**, then extract the ZIP.
+2. Open [dashboard/GB_STATS19_Dashboard.html](dashboard/GB_STATS19_Dashboard.html)
+   in a current desktop browser.
+3. Try the date filters, place-name/code search, six analysis tabs and CSV exports.
+
+The file is a self-contained snapshot. GitHub displays HTML source on its file
+page; download it to run the dashboard. The recent analysis covers 2024-2025;
+historical summaries cover 1979-2025.
+
+### Review and edit
+
+See [the collaboration guide](docs/COLLABORATION.md).
+Send Shaohan your GitHub username for repository write access. After accepting
+the invitation, you can edit and commit changes, or open a pull request.
+
+The [Word report](report/GB_STATS19_Project_Report.docx) and
+[PDF report](report/GB_STATS19_Project_Report.pdf) are current review drafts.
+The PDF was rendered from the same report content with ReportLab; direct
+Word-to-PDF export was not verified.
+
+### Run the live Streamlit dashboard
+
+Use Python 3.12 or 3.13 and install the dependencies:
+
+```sh
+python -m pip install -r requirements-local.txt
+```
+
+Raw source data and complete generated outputs are excluded from Git. To
+download the official sources, build and validate an isolated release, and
+activate it, run:
+
+```sh
+python src/update_release.py --project .
+python -m streamlit run app.py
+```
+
+This downloads several GB of source data and requires enough disk space for
+both source files and generated releases. Existing frozen outputs can also be
+rebuilt with `src/pipeline.py`; see the retained implementation notes below.
+
+After changing offline dashboard source, regenerate the shared snapshot:
+
+```sh
+python src/export_dashboard.py PATH_TO_VALIDATED_OUTPUTS dashboard/GB_STATS19_Dashboard.html
+```
+
+### Current results and remaining review
+
+- 9,116,617 valid collision records; 1979-2025 historical coverage.
+- 2024-2025 detailed analysis: 202,452 collisions and separate casualty/vehicle joins.
+- Forecast methods were selected on 2024 and tested on 2025. The selected
+  12-month mean has test MAE about 0.698 and mean monthly Top-10 overlap 39.2%.
+- Spark/Hive full-data validation and four-layout benchmark scripts are included.
+- The January 2026 projection in this snapshot has not yet been evaluated
+  against newly released observations.
+- Team review, final demo preparation and course submission are still open.
+
+The latest implementation audit is [docs/PROPOSAL_AUDIT.md](docs/PROPOSAL_AUDIT.md).
+Source URLs, schema and dates are recorded in `metadata/source_manifest.json`.
+Earlier notes below are retained as historical context; dated acceptance records
+in the audit and checkpoint supersede old environment limitations.
+
+---
+
+## Retained implementation notes
+
+
+## 接续状态（2026-11-26）
+
+官方来源实际下载、完整重建、活动版本切换以及 Windows 任务的真实执行均已成功。Chrome 已实际检查六页 Streamlit、在线底图、联合筛选、热点选择和 CSV 下载。下次每周更新为纽约时间 2026-11-29 周日 09:00；用户须处于登录状态，电脑与网络须可用。
+
+最新证据见 [接续记录](docs/CHECKPOINT.md) 与 `outputs/operational_status.json`。原报告保留 11 月 25 日版本：直接 Word 导出 PDF 仍卡住，运行状态文字尚未更新。GitHub 已确认登录，目标仓库待指定。下文的旧环境限制以本段及最新验收记录为准。
+
 ## 提案验收与交付（2026-11-25 更新）
 
 先读 [提案逐项验收](docs/PROPOSAL_AUDIT.md) 和 [数据与指标字典](docs/DATA_DICTIONARY.md)。六页仪表盘、全量处理、统计与预测已提供；真实联网更新、Windows 计划任务安装和最终现场演示的环境限制在验收表中单列。

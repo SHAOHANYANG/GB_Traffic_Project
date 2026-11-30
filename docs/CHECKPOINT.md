@@ -1,5 +1,20 @@
 # STATS19 项目执行记录
 
+## 接续验收：2026-11-26（纽约时间）
+
+- 已完整读取用户指定分享页中的对话，并核对用户附件：108 个文件均与接续前的本地项目一致。原检查点压缩包保持不变。
+- 官方来源检查、六个来源文件的实际下载及完整流水线均已成功。发布目录为 `data/releases/20261127T000151133253Z/`；通过校验后已原子激活。目录名为 UTC，实际工作日期为纽约时间 11 月 26 日。
+- 事故主表 SHA-256 未变，仍为 9,116,617 条有效记录。车辆文件哈希发生变化，但按 `collision_index` 与 `vehicle_reference` 对全部字段逐条核对，937,265 条记录无新增、删除或字段修订，差异仅为行顺序。证据为 `outputs/vehicle_revision.json`。
+- 全国、地方月度表与原检查点逐字节一致。模型指标差异仅为浮点舍入；最大 MAE 差异约 1.08e-14，选中模型、Top 10 指标及报告结论不变。
+- Windows 任务 `GB_STATS19_Release_Update` 已注册，使用正常用户权限、隐藏窗口及执行日志。实际手动触发任务后成功完成完整下载检查，`LastTaskResult=0`。下次运行：2026-11-29 09:00，纽约本地时间；只在该用户登录且电脑/网络可用时运行。日志为 `data/releases/scheduled_update.log`。
+- Chrome 中实际检查六个 Streamlit 页面、在线 OpenStreetMap 底图、日期与地区联合筛选、热点网格切换及 CSV 下载。E09000033 在 2025-01-01 至 2025-03-31 显示 235 起事故；下载条件表合计也为 235，筛选字段及来源哈希一致。证据为 `outputs/browser_acceptance.json` 和 `outputs/browser_download_road_conditions.csv`。
+- 8 项回归测试通过；全量候选包校验通过；更新后的单文件 HTML 内嵌数据与筛选校验通过。单文件 HTML 的浏览器打开受到 file 协议限制，未宣称该文件也完成了浏览器现场验收。
+- `outputs/` 已同步通过验证的活动版本，课程集群证据保持原样；自包含仪表盘已重新导出。
+- 直接 Word 导出 PDF 的多次测试均卡住，原 Word/PDF 报告未被覆盖。原报告中的环境受限描述属于 11 月 25 日版本；本节及运行验收 JSON 记录之后已完成的步骤。直接导出链和报告运行状态文字的更新仍待完成。
+- GitHub 身份已核验可用，项目无远端；目标仓库及可见性待用户指定。未擅自创建公开仓库或向 Brightspace 提交。
+
+本次运行证据：`outputs/operational_status.json`、`outputs/browser_acceptance.json`、`outputs/resume_validation_2026-11-26.json`。以下保留原执行记录。
+
 ## 提案完整性补全：2026-11-25（纽约时间）
 
 当前验收结论以 [PROPOSAL_AUDIT.md](PROPOSAL_AUDIT.md) 为准。以下为本次实际完成内容；后文保留此前执行记录。
