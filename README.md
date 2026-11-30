@@ -3,9 +3,8 @@
 CS-GY 6513 Big Data, Fall 2026. An analysis of Department for Transport
 STATS19 road collision records for England, Scotland and Wales.
 
-The project covers historical trends, local collision patterns, road conditions,
-road users and monthly hotspot forecasts. Development and team review are ongoing.
-The final report will be prepared after the analysis and review are complete.
+Historical trends, local hotspots, road conditions, road users and monthly
+forecasts. Work in progress; the final report is not included.
 
 ## Dashboard
 
@@ -67,6 +66,16 @@ The build directory must not already exist. Activation occurs only after
 validation. Releases can be restored with the same activation command. Set
 `GB_STATS19_RELEASE_POINTER` to use a separate release pointer.
 
+## Rebuild the standalone dashboard
+
+Edit `src/dashboard_offline.html` or `src/dashboard_offline.js`, then export:
+
+```sh
+python src/export_dashboard.py PATH_TO_VALIDATED_OUTPUTS dashboard/GB_STATS19_Dashboard.html
+```
+
+Direct edits to the generated HTML will be overwritten by the next export.
+
 ## Validate and update
 
 ```sh
@@ -125,26 +134,4 @@ GB_STATS19_LAYOUT_MATRIX=1 bash run_cluster.sh
 | `tests/` | Regression and dashboard integration checks |
 | `docs/` | Data definitions, implementation status and review notes |
 
-See the [data dictionary](docs/DATA_DICTIONARY.md),
-[implementation status](docs/PROPOSAL_AUDIT.md),
-[demo guide](docs/DEMO.md) and
-[technical review](docs/PROJECT_QUALITY_REVIEW.md) for methodological details and
-remaining work. Dated execution evidence is recorded in
-[docs/CHECKPOINT.md](docs/CHECKPOINT.md); referenced output files are stored locally
-and must be rebuilt or obtained separately.
-
-## Contributing
-
-The repository is private. Send Shaohan your GitHub username to receive a
-collaborator invitation. After accepting, you can commit changes or open a pull
-request. See [docs/COLLABORATION.md](docs/COLLABORATION.md).
-
-Edit the dashboard in `src/dashboard_offline.html` and `src/dashboard_offline.js`,
-then regenerate the shared HTML from validated outputs:
-
-```sh
-python src/export_dashboard.py PATH_TO_VALIDATED_OUTPUTS dashboard/GB_STATS19_Dashboard.html
-```
-
-Review priorities are filter behavior, chart labels, CSV exports, interpretation
-of results, and reproducibility on another machine.
+[Data dictionary](docs/DATA_DICTIONARY.md) | [Demo guide](docs/DEMO.md)
