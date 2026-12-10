@@ -14,15 +14,24 @@ import pandas as pd
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from dashboard_data import select, severity_summary
+from dashboard_data import projected_hotspots, select, severity_summary
 from analysis import require_reporting_coverage
 from regional_trends import compare as compare_regions
 from release_snapshot import compare
 from trend_statistics import estimate
 from update_release import download, release_lock, update
+from verify_cluster import verify_spark
 
 
 class DashboardChecks(unittest.TestCase):
+    def test_projection_ranks_tied_cells_and_locates_centres(self):
+        candidates = pd.DataFrame({"grid_lat": [5100, 5100, 5200],
+                                   "grid_lon": [-2, -3, -1], "predicted": [1.0, 1.0, 2.0]})
+        top = projected_hotspots(candidates)
+        self.assertEqual(top["rank"].tolist(), [1, 2, 3])
+        self.assertEqual(top.grid_lon.tolist(), [-1, -3, -2])
+        self.assertAlmostEqual(top.iloc[1].longitude, -.0375)
+
     def test_missing_source_month_blocks_hotspot_change(self):
         with TemporaryDirectory() as folder:
             path = Path(folder)
@@ -80,6 +89,53 @@ class UpdateChecks(unittest.TestCase):
         self.assertEqual((result["new_ids"], result["changed_ids"], result["ids_missing_from_new"]), (1, 1, 1))
         self.assertEqual(result["fields_added"], ["extra"])
 
+    def test_first_build_uses_verified_seed_even_when_hash_matches_manifest(self):
+        name = "dft-road-casualty-statistics-collision-1979-latest-published-year.csv"
+        seed = self.root / "seed"
+        seed.mkdir()
+        source = seed / name
+        source.write_bytes(b"collision_index,x\nA,1\n")
+        sha = hashlib.sha256(source.read_bytes()).hexdigest()
+        metadata = self.root / "metadata"
+        metadata.mkdir()
+        (metadata / "source_manifest.json").write_text(json.dumps([
+            dict(name=name, sha256=sha, url="https://example.test/source.csv")]))
+        with (patch("update_release.download") as fetch,
+              patch("update_release.compare") as compare,
+              patch("update_release.build") as build,
+              patch("update_release.activate", return_value=dict(
+                  snapshot_sha256=sha, latest_collision_date="2025-12-31")) as activate):
+            state = update(self.root, seed_raw=seed)
+        fetch.assert_not_called()
+        compare.assert_not_called()
+        build.assert_called_once()
+        activate.assert_called_once()
+        self.assertEqual((build.call_args.args[0] / name).read_bytes(), source.read_bytes())
+        self.assertEqual(state["status"], "activated")
+
+    def test_clean_checkout_header_check_does_not_require_outputs(self):
+        metadata = self.root / "metadata"
+        metadata.mkdir()
+        (metadata / "source_manifest.json").write_text(json.dumps([
+            dict(name="collision-1979-example.csv", url="https://example.test/source.csv")]))
+        with patch("check_release.release_headers", return_value={"length": 100}) as headers:
+            state = update(self.root, check_only=True)
+        headers.assert_called_once_with("https://example.test/source.csv")
+        self.assertEqual(state["status"], "check_succeeded")
+        self.assertFalse((self.root / "data/releases/active.json").exists())
+
+    def test_missing_active_quality_records_failed_status(self):
+        releases = self.root / "data/releases"
+        releases.mkdir(parents=True)
+        pointer = releases / "active.json"
+        pointer.write_text(json.dumps({"output": "missing"}))
+        with self.assertRaises(FileNotFoundError):
+            update(self.root)
+        state = json.loads((releases / "source_state.json").read_text())
+        self.assertEqual(state["status"], "failed")
+        self.assertIn("data_quality.json", state["error"])
+        self.assertEqual(json.loads(pointer.read_text()), {"output": "missing"})
+
     def test_update_lock_rejects_concurrent_writer_and_releases_after_failure(self):
         lock = self.root / "update.lock"
         with self.assertRaisesRegex(RuntimeError, "controlled"):
@@ -134,6 +190,22 @@ class UpdateChecks(unittest.TestCase):
         self.assertEqual(state["status"], "failed")
         self.assertEqual(state["active_snapshot_id"], sha)
         self.assertFalse((releases / "update.lock").exists())
+
+
+class ClusterChecks(unittest.TestCase):
+    def test_direct_engine_comparison_requires_same_values(self):
+        with TemporaryDirectory() as folder:
+            results = Path(folder)
+            national = [["2025", "1", "2"]]
+            (results / "spark_month.tsv").write_text("2025\t1\t2\n", encoding="utf-8")
+            authority = "2025\t1\tA\t2\n"
+            (results / "spark_authority.tsv").write_text(authority, encoding="utf-8")
+            hive = results / "hive_authority.tsv"
+            hive.write_text(authority, encoding="utf-8")
+            self.assertTrue(verify_spark(results, national, True)["spark_hive_authority_month_values_match"])
+            hive.write_text("2025\t1\tA\t3\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "authority-month results differ"):
+                verify_spark(results, national, True)
 
 
 if __name__ == "__main__":

@@ -34,11 +34,27 @@ def verify_authority(reference, hive, digest, total):
                 verified_authority_metrics=len(AUTHORITY_FIELDS) - 3)
 
 
+def verify_spark(results, hive_monthly, authority):
+    def rows(path):
+        with path.open(encoding="utf-8", newline="") as stream:
+            return [row for row in csv.reader(stream, delimiter="\t") if row]
+
+    if rows(results / "spark_month.tsv") != hive_monthly:
+        raise ValueError("Spark SQL and Hive national-month results differ")
+    checks = dict(spark_hive_monthly_values_match=True)
+    if authority:
+        if rows(results / "spark_authority.tsv") != rows(results / "hive_authority.tsv"):
+            raise ValueError("Spark SQL and Hive authority-month results differ")
+        checks["spark_hive_authority_month_values_match"] = True
+    return checks
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
     parser.add_argument("results", type=Path)
     parser.add_argument("--authority", action="store_true", help="Also verify the authority-month Hive output")
+    parser.add_argument("--spark-aggregates", action="store_true", help="Require direct Spark SQL and Hive equivalence")
     args = parser.parse_args()
     local = json.loads((args.reference / "data_quality.json").read_text(encoding="utf-8"))
     spark = json.loads((args.results / "spark_quality.json").read_text(encoding="utf-8"))
@@ -63,6 +79,8 @@ def main():
     if args.authority:
         checks.update(verify_authority(args.reference / "authority_month.csv", args.results / "hive_authority.tsv",
                                        local["snapshot_sha256"], total))
+    if args.spark_aggregates:
+        checks.update(verify_spark(args.results, hive[1:], args.authority))
     (args.results / "cluster_validation.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(checks), flush=True)
 

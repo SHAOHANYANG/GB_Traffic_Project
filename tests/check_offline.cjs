@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const assert = require('node:assert/strict');
-const {selectRows,summarizeRows,rankHotspots,supplementRows,authorityLabel,matchingAuthorities} = require('../src/dashboard_offline.js');
-const filename = process.argv[2] || path.join(__dirname,'../outputs/GB_STATS19_Dashboard.html');
+const {selectRows,summarizeRows,rankHotspots,supplementRows,authorityLabel,matchingAuthorities,gridMonthlyCounts} = require('../src/dashboard_offline.js');
+const filename = process.argv[2] || path.join(__dirname,'../dashboard/GB_STATS19_Dashboard.html');
 const html = fs.readFileSync(filename,'utf8');
 const embedded = html.match(/<script id="payload" type="application\/octet-stream">([A-Za-z0-9+/=]+)<\/script>/);
 assert.ok(embedded,'Embedded snapshot was not found');
@@ -34,4 +34,11 @@ assert.equal(supplementRows(data,'vehicles','2024-01-01','2025-12-31','Great Bri
 assert.equal(selectRows(data,'2025-12-31','2025-12-31','NONEXISTENT').length,0);
 assert.ok(data.changes.every(row=>row.coverage_status));
 assert.ok(data.history.some(row=>row.scope.startsWith('legacy:')));
+assert.equal(data.projection.length,10);
+const cell = data.projection[0];
+const history = gridMonthlyCounts(data.collisions,cell,data.start,data.end);
+assert.equal(history.length,24);
+assert.equal(history.reduce((sum,[,count])=>sum+count,0),
+    national.filter(row=>row[2]===cell.grid_lat && row[3]===cell.grid_lon).length);
+assert.match(html,/id="projection-map"/);
 console.log('PASS: embedded data, national/local filters, map counts, conditions, road users, coverage flags and legacy history.');

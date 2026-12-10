@@ -1,5 +1,28 @@
 # Implementation status against the approved proposal
 
+## December 10, 2026 follow-up
+
+- Objectives 1 and 2. A clean checkout can initialize the release before any
+  quality report exists. The six approved source files were verified by hash,
+  and the complete local rebuild and activation retained 9,116,617 collisions.
+- Objectives 3–8. Local SQL matched all 564 national months. Bundle checks
+  reconciled recent detail, mapped totals, supplement keys and the frozen
+  forecast protocol. The recent and evaluation windows remain fixed for the
+  approved study.
+- Objective 9. Streamlit and the standalone dashboard link the projected
+  Top 10 to each grid's observed monthly history. Streamlit AppTest and
+  headless Chrome checks covered the dashboard, including selection in
+  the forecast view.
+- Objective 10. The cluster workflow now materializes equivalent national and
+  authority-month Spark SQL and Hive outputs for direct comparison. This
+  revision of the runner still needs a course-cluster execution. The
+  November validation and benchmark records describe earlier runs.
+- The report generator produces a team review draft from validated local data
+  and marks the cluster evidence gap when the original result package is
+  unavailable. The demo guide maps the team handoff and 15-minute presentation.
+
+## November 29, 2026 baseline review
+
 Reviewed November 29, 2026. Scope:
 [approved proposal submitted October 27](approved_proposal_2026-10-27.pdf),
 *Great Britain Traffic Collision Analysis and Hotspot Forecasting*. Instructor

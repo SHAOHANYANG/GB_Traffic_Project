@@ -68,7 +68,25 @@ function supplementRows(data, key, start, end, authority) {
     return [...groups.values()].sort((a,b) => b.records-a.records);
 }
 
-if (typeof module !== 'undefined') module.exports = {selectRows, summarizeRows, rankHotspots, supplementRows, authorityLabel, matchingAuthorities};
+function gridMonthlyCounts(rows, cell, start, end) {
+    const months = new Map();
+    const date = new Date(`${start.slice(0,7)}-01T00:00:00Z`);
+    const last = end.slice(0,7);
+    while (date.toISOString().slice(0,7) <= last) {
+        months.set(date.toISOString().slice(0,7), 0);
+        date.setUTCMonth(date.getUTCMonth()+1);
+    }
+    if (cell) for (const row of rows) {
+        const month = row[0].slice(0,7);
+        if (row[2] === cell.grid_lat && row[3] === cell.grid_lon && months.has(month))
+            months.set(month, months.get(month)+1);
+    }
+    return [...months];
+}
+
+if (typeof module !== 'undefined') module.exports = {
+    selectRows, summarizeRows, rankHotspots, supplementRows, authorityLabel, matchingAuthorities, gridMonthlyCounts
+};
 
 async function startDashboard() {
     const bytes = Uint8Array.from(atob(document.getElementById('payload').textContent), character => character.charCodeAt(0));
@@ -105,7 +123,7 @@ async function startDashboard() {
     const layout = {paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'Arial, sans-serif',color:'#20343b'},
                     margin:{l:58,r:25,t:35,b:65},height:360,autosize:true};
     function plot(id, traces, extra={}) {
-        Plotly.react(id,traces,{...layout,...extra},{responsive:true,displaylogo:false});
+        return Plotly.react(id,traces,{...layout,...extra},{responsive:true,displaylogo:false});
     }
     function table(id, rows, columns) {
         const target=element(id);
@@ -141,14 +159,8 @@ async function startDashboard() {
     function hotspotTrend(rows) {
         const index=Number(element('hotspot').value || 0);
         const cell=selectedHotspots[index];
-        const months=new Map();
-        const first=new Date(`${element('start').value.slice(0,7)}-01T00:00:00Z`);
-        const last=element('end').value.slice(0,7);
-        for (let date=new Date(first);date.toISOString().slice(0,7)<=last;date.setUTCMonth(date.getUTCMonth()+1)) {
-            months.set(date.toISOString().slice(0,7),0);
-        }
-        if (cell) for (const row of rows) if (row[2]===cell.grid_lat && row[3]===cell.grid_lon) months.set(row[0].slice(0,7),months.get(row[0].slice(0,7))+1);
-        plot('hotspot-trend',[{x:[...months.keys()],y:[...months.values()],type:'scatter',mode:'lines+markers',line:{color:'#1b7074'}}]);
+        const months=gridMonthlyCounts(rows,cell,element('start').value,element('end').value);
+        plot('hotspot-trend',[{x:months.map(row=>row[0]),y:months.map(row=>row[1]),type:'scatter',mode:'lines+markers',line:{color:'#1b7074'}}]);
         const change=data.changes.find(row=>cell && row.scope===authority.value && row.grid_lat===cell.grid_lat && row.grid_lon===cell.grid_lon);
         table('hotspot-change',change?[change]:[],['count_2024','count_2025','direction','months_higher','months_lower','persistent_top10_both_years','coverage_status']);
     }
@@ -229,8 +241,43 @@ async function startDashboard() {
     });
     table('forecast-table',data.forecast,['model','mae','rmse','top10_overlap']);
     download('forecast_evaluation',data.forecast,false);
-    table('projection-table',data.projection,['grid_lat','grid_lon','predicted','model']);
-    download('projection',data.projection,false);
+    const projected = [...data.projection].sort((a,b) => b.predicted-a.predicted ||
+        a.grid_lat-b.grid_lat || a.grid_lon-b.grid_lon).map((row,index) => ({
+        ...row, rank:index+1, latitude:(row.grid_lat+.5)*.01, longitude:(row.grid_lon+.5)*.015
+    }));
+    table('projection-table',projected,['rank','grid_lat','grid_lon','predicted','model']);
+    download('projection',projected,false);
+    const chooser = element('projection-hotspot');
+    for (const cell of projected) {
+        const label = `#${cell.rank} · Grid ${cell.grid_lat}, ${cell.grid_lon}`;
+        chooser.add(new Option(label, cell.rank));
+    }
+    function showProjectedCell() {
+        const index = Number(chooser.value)-1;
+        const cell = projected[index];
+        const months = gridMonthlyCounts(data.collisions,cell,data.start,data.end);
+        element('projection-selection').textContent =
+            `Rank ${cell.rank} · ${number(cell.predicted)} projected collisions in ${data.target}`;
+        element('projection-table').querySelectorAll('tr').forEach((row,rowIndex) =>
+            row.classList.toggle('is-selected',rowIndex===cell.rank));
+        Plotly.restyle(forecastMap,{selectedpoints:[[index]]},[0]);
+        plot('projection-history',[
+            {type:'scatter',mode:'lines+markers',name:'Observed',x:months.map(row=>row[0]),y:months.map(row=>row[1]),line:{color:'#1b7074'}},
+            {type:'scatter',mode:'markers',name:'Projected',x:[data.target],y:[cell.predicted],marker:{color:'#20343b',size:11,symbol:'diamond'}}
+        ],{xaxis:{title:'Month'},yaxis:{title:'Collisions'},legend:{orientation:'h'}});
+    }
+    const forecastMap = await plot('projection-map',[{
+        x:projected.map(row=>row.longitude),y:projected.map(row=>row.latitude),type:'scatter',mode:'markers',
+        customdata:projected.map(row=>row.rank),hovertemplate:'Rank %{customdata}<br>Predicted %{marker.color:.2f}<extra></extra>',
+        marker:{size:13,color:projected.map(row=>row.predicted),colorscale:'Viridis',showscale:true},
+        selected:{marker:{size:17,opacity:1}},unselected:{marker:{opacity:.72}}
+    }],{xaxis:{title:'Longitude'},yaxis:{title:'Latitude'}});
+    chooser.addEventListener('change',showProjectedCell);
+    forecastMap.on('plotly_click', event => {
+        chooser.value=event.points[0].customdata;
+        showProjectedCell();
+    });
+    showProjectedCell();
     element('forecast-note').textContent=`Fixed historical backtest. Projection target ${data.target} from cutoff ${data.cutoff}. Future outcome unvalidated.`;
     render();
 }

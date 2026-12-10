@@ -1,8 +1,11 @@
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$pythonPath = 'D:\anaconda\python.exe'
-if (-not (Test-Path -LiteralPath $pythonPath)) {
-    $pythonPath = (Get-Command python -ErrorAction Stop).Source
+$pythonPath = $env:DASHBOARD_PYTHON
+if (-not $pythonPath) {
+    $pythonPath = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $pythonPath)) {
+        $pythonPath = (Get-Command python -ErrorAction Stop).Source
+    }
 }
 $logDirectory = Join-Path $PSScriptRoot 'data\releases'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null

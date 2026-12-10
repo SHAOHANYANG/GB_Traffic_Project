@@ -4,6 +4,6 @@ SELECT year, month, authority, COUNT(*) AS collision_count, COUNT(ksi) AS severi
        COALESCE(SUM(number_of_casualties), 0) AS casualties,
        SUM(CASE WHEN severity = 1 THEN 1 ELSE 0 END) AS fatal_count,
        SUM(CASE WHEN valid_geo THEN 1 ELSE 0 END) AS valid_geo
-FROM sy4782_nyu_edu.gb_stats19_7b80a3a8
+FROM ${hivevar:collision_table}
 GROUP BY year, month, authority
 ORDER BY year, month, authority;

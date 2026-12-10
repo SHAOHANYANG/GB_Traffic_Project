@@ -4,7 +4,7 @@ CS-GY 6513 Big Data, Fall 2026. An analysis of Department for Transport
 STATS19 road collision records for England, Scotland and Wales.
 
 Historical trends, local hotspots, road conditions, road users and monthly
-forecasts. Work in progress; the final report is not included.
+forecasts. See the demonstration guide for the presentation and evidence files.
 
 ## Dashboard
 
@@ -14,7 +14,9 @@ desktop browser. No Python installation or server is required.
 
 The dashboard includes six views: recent trends, hotspots, conditions and road
 users, historical comparisons, statistics, and forecast evaluation. Date and
-local-authority filters apply to recent results; tables can be exported as CSV.
+local-authority filters apply to recent results. The forecast map links the
+national projected Top 10 to the selected grid's observed monthly history.
+Tables can be exported as CSV.
 The HTML contains a fixed data snapshot and must be downloaded to run.
 
 ## Data and methods
@@ -48,9 +50,12 @@ python src/update_release.py --project .
 python -m streamlit run app.py
 ```
 
-The update command downloads the official sources, builds an isolated release,
-validates it and activates it. Allow several GB of bandwidth and sufficient disk
-space for source files and generated releases. Raw data and generated outputs are
+The update command initializes a clean checkout or refreshes an existing one.
+It downloads the official sources, builds an isolated release, validates it and
+activates it. Allow sufficient disk space for source files and generated releases.
+If you already have some official files, add `--seed-raw PATH_TO_SOURCES` to reuse
+files that match the source manifest and download the missing inputs.
+Raw data and generated outputs are
 excluded from Git. The Streamlit app requires these outputs; the standalone HTML
 dashboard does not.
 
@@ -86,7 +91,7 @@ node tests/check_offline.cjs dashboard/GB_STATS19_Dashboard.html
 After rebuilding the approved data snapshot, run the data-dependent checks:
 
 ```sh
-python src/validate_bundle.py outputs
+python src/validate_bundle.py PATH_TO_VALIDATED_OUTPUTS
 python tests/check_dashboard.py
 ```
 
@@ -109,9 +114,10 @@ The computer and network must be available. Logs and source state are stored in
 ## Distributed processing
 
 `run_cluster.sh` prepares and validates the full collision file in HDFS and Spark,
-checks Hive aggregates against local reference tables, and runs storage-layout
-benchmarks. The script uses the project-specific external table
-`sy4782_nyu_edu.gb_stats19_7b80a3a8`.
+checks Spark SQL and Hive aggregates against each other and local reference
+tables, and runs storage-layout benchmarks. The Hive table `gb_stats19_7b80a3a8`
+defaults to the current course user's database. Set `GB_STATS19_HIVE_DATABASE`
+if your personal Hive database uses a different name.
 
 Prepare `collisions.csv`, `src/`, `sql/` and the reference files described in
 [docs/DEMO.md](docs/DEMO.md), then run:
@@ -121,6 +127,17 @@ bash run_cluster.sh
 # Include all four CSV/Parquet storage layouts:
 GB_STATS19_LAYOUT_MATRIX=1 bash run_cluster.sh
 ```
+
+## Build the report draft
+
+```sh
+python -m pip install -r requirements-report.txt
+python src/build_report.py PATH_TO_VALIDATED_OUTPUTS PATH_TO_CLUSTER_EVIDENCE report
+```
+
+Omit the cluster evidence argument to build a local-results draft that
+identifies the missing cluster evidence. The team reviews the report and the
+course submission requirements before submission.
 
 ## Repository structure
 

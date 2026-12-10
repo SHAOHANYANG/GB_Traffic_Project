@@ -26,35 +26,34 @@ def validate(output):
                                   atol=1e-6, rtol=1e-10)
     checked = ["national and authority monthly reconciliation"]
     detail_path = tables / "dashboard_collisions.parquet"
-    if detail_path.is_file():
-        detail = pd.read_parquet(detail_path)
-        if detail.collision_id.duplicated().any() or set(detail.snapshot_sha256) != {sha}:
-            raise ValueError("Dashboard collision IDs are duplicated or have a different snapshot")
-        daily = pd.read_csv(tables / "authority_day.csv", parse_dates=["collision_date"], dtype={"authority": "string"})
-        from summarize import measures
+    detail = pd.read_parquet(detail_path)
+    if detail.collision_id.duplicated().any() or set(detail.snapshot_sha256) != {sha}:
+        raise ValueError("Dashboard collision IDs are duplicated or have a different snapshot")
+    daily = pd.read_csv(tables / "authority_day.csv", parse_dates=["collision_date"], dtype={"authority": "string"})
+    from summarize import measures
 
-        observed = measures(detail).groupby(["collision_date", "authority"])[counts].sum().sort_index()
-        expected = daily.set_index(["collision_date", "authority"])[counts].sort_index()
-        pd.testing.assert_frame_equal(observed, expected, check_dtype=False, atol=1e-6, rtol=1e-10)
-        spatial = pd.read_csv(tables / "grid_day.csv", parse_dates=["collision_date"], dtype={"authority": "string"})
-        pd.testing.assert_series_equal(spatial.groupby(["collision_date", "authority"]).collision_count.sum().sort_index(),
-                                       expected.valid_geo[expected.valid_geo.gt(0)].rename("collision_count"), check_dtype=False)
-        join_quality = json.loads((tables / "analysis_quality.json").read_text(encoding="utf-8"))["join_quality"]
-        for kind, unique_keys in (("casualty", ["collision_id", "vehicle_reference", "casualty_reference"]),
-                                  ("vehicle", ["collision_id", "vehicle_reference"])):
-            supplement = pd.read_parquet(tables / f"dashboard_{kind}.parquet")
-            if set(supplement.snapshot_sha256) != {sha} or supplement.duplicated(unique_keys).any():
-                raise ValueError(f"Invalid {kind} snapshot or duplicate keys")
-            if len(supplement) != join_quality[kind]["matched"]:
-                raise ValueError(f"The {kind} detail count differs from its join audit")
-            context = supplement.merge(detail[["collision_id", "collision_date", "authority"]], on="collision_id",
-                                       how="left", validate="many_to_one", suffixes=("", "_collision"))
-            if (context.collision_date_collision.isna().any()
-                    or not context.collision_date.eq(context.collision_date_collision).all()
-                    or not context.authority.eq(context.authority_collision).all()):
-                raise ValueError(f"The {kind} date or geography disagrees with its collision")
-        checked.extend(["all nine collision-day-authority measures and mapped totals",
-                        "supplement unique keys, dates, geography, join counts and snapshot"])
+    observed = measures(detail).groupby(["collision_date", "authority"])[counts].sum().sort_index()
+    expected = daily.set_index(["collision_date", "authority"])[counts].sort_index()
+    pd.testing.assert_frame_equal(observed, expected, check_dtype=False, atol=1e-6, rtol=1e-10)
+    spatial = pd.read_csv(tables / "grid_day.csv", parse_dates=["collision_date"], dtype={"authority": "string"})
+    pd.testing.assert_series_equal(spatial.groupby(["collision_date", "authority"]).collision_count.sum().sort_index(),
+                                   expected.valid_geo[expected.valid_geo.gt(0)].rename("collision_count"), check_dtype=False)
+    join_quality = json.loads((tables / "analysis_quality.json").read_text(encoding="utf-8"))["join_quality"]
+    for kind, unique_keys in (("casualty", ["collision_id", "vehicle_reference", "casualty_reference"]),
+                              ("vehicle", ["collision_id", "vehicle_reference"])):
+        supplement = pd.read_parquet(tables / f"dashboard_{kind}.parquet")
+        if set(supplement.snapshot_sha256) != {sha} or supplement.duplicated(unique_keys).any():
+            raise ValueError(f"Invalid {kind} snapshot or duplicate keys")
+        if len(supplement) != join_quality[kind]["matched"]:
+            raise ValueError(f"The {kind} detail count differs from its join audit")
+        context = supplement.merge(detail[["collision_id", "collision_date", "authority"]], on="collision_id",
+                                   how="left", validate="many_to_one", suffixes=("", "_collision"))
+        if (context.collision_date_collision.isna().any()
+                or not context.collision_date.eq(context.collision_date_collision).all()
+                or not context.authority.eq(context.authority_collision).all()):
+            raise ValueError(f"The {kind} date or geography disagrees with its collision")
+    checked.extend(["all nine collision-day-authority measures and mapped totals",
+                    "supplement unique keys, dates, geography, join counts and snapshot"])
     protocol = json.loads((output / "models/protocol.json").read_text(encoding="utf-8"))
     projections = list((output / "models").glob("projection_*.csv"))
     if len(projections) != 1:

@@ -20,12 +20,12 @@ def read_csv(path):
 def content(output, cluster):
     quality = read_json(output / "data_quality.json")
     checks = read_json(output / "bundle_validation.json")
-    distributed = read_json(cluster / "cluster_validation.json")
-    layouts = read_json(cluster / "layout_benchmark/environment.json")
+    distributed = read_json(cluster / "cluster_validation.json") if cluster else None
+    layouts = read_json(cluster / "layout_benchmark/environment.json") if cluster else None
     sha = quality["snapshot_sha256"]
-    if not checks["passed"] or any(item["snapshot_sha256"] != sha for item in (checks, distributed, layouts)):
+    if not checks["passed"] or any(item["snapshot_sha256"] != sha for item in (checks, distributed, layouts) if item):
         raise ValueError("Report sources must be validated and use the same snapshot")
-    if not distributed["hive_monthly_values_match"] or not distributed["hive_authority_month_values_match"]:
+    if distributed and not (distributed["hive_monthly_values_match"] and distributed["hive_authority_month_values_match"]):
         raise ValueError("The report requires full national and authority Hive verification")
     annual = {}
     for row in read_csv(output / "tables/national_month.csv"):
@@ -53,8 +53,20 @@ def content(output, cluster):
     def table(page, columns, rows):
         page.append(("table", [columns, *rows]))
 
-    first = page("Great Britain Traffic Collision Analysis and Hotspot Forecasting")
-    p(first, "CSGY-6513-C Big Data | Fall 2026 | sy4782, jz7581, jb9202")
+    cover = page("Great Britain Traffic Collision Analysis and Hotspot Forecasting")
+    p(cover, "CS-GY 6513 Big Data | Section C | Fall 2026")
+    for member in ("Shaohan Yang (sy4782)", "Jiahang Zhang (jz7581)", "Janosia Banerjee (jb9202)"):
+        p(cover, member)
+    p(cover, "Team review draft" if cluster else "Team review draft • Local results verified, cluster evidence pending")
+    cover.append(("heading2", "Contents"))
+    for section in ("Executive summary and data provenance", "Data quality and reconciliation",
+                    "Historical and recent descriptive analysis",
+                    "Hotspot identification and regional change", "Forecast protocol and historical evaluation",
+                    "Distributed verification and storage benchmark", "Dashboard, release management and acceptance",
+                    "Reproduction, lessons and further work"):
+        p(cover, section)
+
+    first = page("Executive summary and data provenance")
     first.append(("heading2", "Scope and objectives"))
     p(first, "The project implements the approved Great Britain STATS19 proposal. It preserves the official inputs, "
              "cleans the complete collision history, compares reported patterns, identifies fixed-grid hotspots and "
@@ -76,6 +88,21 @@ def content(output, cluster):
     first.append(("image", output / "figures/gb_annual_collisions.png"))
     p(first, "Figure 1. Police-reported injury collisions by occurrence year. This is a count series; changing "
              "traffic exposure, reporting systems and geographic definitions affect interpretation.")
+
+    quality_page = page("Data quality and reconciliation")
+    table(quality_page, ["Check", "Rows"], [
+        (label, f"{quality.get(field, 0):,}") for label, field in (
+            ("Raw collision records", "raw_rows"), ("Retained collision records", "clean_rows"),
+            ("Missing IDs", "missing_id"), ("Missing or invalid dates", "bad_date"),
+            ("Year and date disagree", "year_mismatch"), ("Duplicate IDs excluded", "removed_duplicate_ids"),
+            ("Unusable coordinates among retained records", "invalid_geo"),
+            ("Unresolved authority among retained records", "unknown_authority"),
+            ("Missing hour among retained records", "missing_hour"),
+            ("Unknown severity among retained records", "missing_severity"))])
+    p(quality_page, "Excluded IDs, invalid dates, date/year mismatches and removed duplicates account "
+                    "for the difference between raw and retained rows. Other quality counts describe "
+                    "fields within the retained dataset and can overlap.")
+    p(quality_page, "Checks passed in the validated bundle: " + ", ".join(checks["checks"]) + ".")
 
     second = page("Historical and recent descriptive analysis")
     p(second, "The full history contains 564 observed months. National, reported-authority, road-type and "
@@ -173,32 +200,41 @@ def content(output, cluster):
               "The estimate is an unvalidated projection, not a current operational forecast or a causal risk score.")
 
     fifth = page("Distributed verification and storage benchmark")
-    p(fifth, f"HDFS source SHA-256 matches the frozen input. Spark {distributed['spark_version']} on YARN "
-             f"prepared {distributed['verified_rows']:,} rows and unique IDs. Hive national-month results "
-             f"match all {distributed['verified_months']} local periods. A second query matches "
-             f"{distributed['verified_authority_months']:,} authority-month groups across "
-             f"{distributed['verified_authority_metrics']} measures. Cluster evidence retains the commands, "
-             "YARN application status, aggregate results and validation JSON. The current revision changes "
-             "analysis and delivery; the independently reproduced source and full-history totals remain the same.")
-    p(fifth, "The format/layout experiment wrote four variants from the same shuffle and prepared schema. "
-             "Three materialized queries ran once for warm-up and three times for measurement per layout: "
-             "48 recorded executions. Every execution checked output equality. CSV is uncompressed; Parquet "
-             "uses Snappy. Medians are wall-clock seconds on the same Spark application and HDFS cluster.")
-    runs = read_csv(cluster / 'layout_benchmark/runs.csv')
-    table(fifth, ['Layout', 'MB', 'Monthly (s)', 'Authority (s)', 'Hotspots (s)'], [[
-        label, f"{layouts['logical_bytes'][code] / 1e6:,.1f}", *[f"{median(float(row['seconds']) for row in runs if row['format'] == code and row['query'] == query and row['warmup'].lower() == 'false'):.3f}"
-        for query in ('national_month', 'authority_recent', 'hotspots')]] for code, label in (
-            ('csv_unpartitioned', 'CSV'), ('csv_year_month', 'CSV by month'),
-            ('parquet_unpartitioned', 'Parquet'), ('parquet_year_month', 'Parquet by month'))])
-    table(fifth, ['Layout', 'Write seconds', 'Data files'], [[label,
-          f"{layouts['variants'][code]['write_seconds']:.2f}", str(layouts['variants'][code]['files'])] for code, label in (
-          ('csv_unpartitioned', 'CSV'), ('csv_year_month', 'CSV by month'),
-          ('parquet_unpartitioned', 'Parquet'), ('parquet_year_month', 'Parquet by month'))])
-    p(fifth, "Partition pruning benefits the recent queries, while creating many small partitions can "
-             "increase overhead for a full-history scan. Parquet reduces scan volume through column selection "
-             "and compression. The matrix distinguishes format and partition choice, but compression, file "
-             "count and operating-system caches are not independently controlled. The measurements describe "
-             "this cluster and query workload, rather than a universal speed-up factor.")
+    if cluster:
+        p(fifth, f"HDFS source SHA-256 matches the frozen input. Spark {distributed['spark_version']} on YARN "
+                 f"prepared {distributed['verified_rows']:,} rows and unique IDs. Hive national-month results "
+                 f"match all {distributed['verified_months']} local periods. A second query matches "
+                 f"{distributed['verified_authority_months']:,} authority-month groups across "
+                 f"{distributed['verified_authority_metrics']} measures. Cluster evidence retains the commands, "
+                 "YARN application status, aggregate results and validation JSON. The current revision changes "
+                 "analysis and delivery; the independently reproduced source and full-history totals remain the same.")
+        p(fifth, "The format/layout experiment wrote four variants from the same shuffle and prepared schema. "
+                 "Three materialized queries ran once for warm-up and three times for measurement per layout: "
+                 "48 recorded executions. Every execution checked output equality. CSV is uncompressed; Parquet "
+                 "uses Snappy. Medians are wall-clock seconds on the same Spark application and HDFS cluster.")
+        runs = read_csv(cluster / 'layout_benchmark/runs.csv')
+        table(fifth, ['Layout', 'MB', 'Monthly (s)', 'Authority (s)', 'Hotspots (s)'], [[
+            label, f"{layouts['logical_bytes'][code] / 1e6:,.1f}", *[f"{median(float(row['seconds']) for row in runs if row['format'] == code and row['query'] == query and row['warmup'].lower() == 'false'):.3f}"
+            for query in ('national_month', 'authority_recent', 'hotspots')]] for code, label in (
+                ('csv_unpartitioned', 'CSV'), ('csv_year_month', 'CSV by month'),
+                ('parquet_unpartitioned', 'Parquet'), ('parquet_year_month', 'Parquet by month'))])
+        table(fifth, ['Layout', 'Write seconds', 'Data files'], [[label,
+              f"{layouts['variants'][code]['write_seconds']:.2f}", str(layouts['variants'][code]['files'])] for code, label in (
+              ('csv_unpartitioned', 'CSV'), ('csv_year_month', 'CSV by month'),
+              ('parquet_unpartitioned', 'Parquet'), ('parquet_year_month', 'Parquet by month'))])
+        p(fifth, "Partition pruning benefits the recent queries, while creating many small partitions can "
+                 "increase overhead for a full-history scan. Parquet reduces scan volume through column selection "
+                 "and compression. The matrix distinguishes format and partition choice, but compression, file "
+                 "count and operating-system caches are not independently controlled. The measurements describe "
+                 "this cluster and query workload, rather than a universal speed-up factor.")
+    else:
+        p(fifth, "The project execution record reports that Hive matched all 564 national months and "
+                 "229,519 authority-month groups from the frozen collision snapshot. The earlier Spark SQL "
+                 "layout experiment evaluated four storage layouts and three queries with one warm-up and "
+                 "three measured runs per combination. See docs/RESULTS_DRAFT.md for recorded medians.")
+        p(fifth, "The original cluster result files are pending for this report. The present build verifies "
+                 "the local output. The course-cluster workflow also materializes matching Spark SQL and "
+                 "Hive queries for direct comparison when run in the course environment.")
     fifth.append(('heading2', 'Storage design decision'))
     p(fifth, "Prepared Parquet and checked aggregates serve the dashboard without a separate PostGIS "
              "server. This is a technology adjustment permitted by the proposal; it retains the promised "
@@ -213,7 +249,7 @@ def content(output, cluster):
         ['Conditions and users', 'Decoded conditions, casualty and vehicle categories, matching exports'],
         ['Historical comparisons', 'National history, reported authority, road type and urban/rural series'],
         ['Statistics', 'Selected-scope Wilson intervals and fixed-period adjusted count changes'],
-        ['Forecast evaluation', 'Fixed validation/test results, error groups and unvalidated projection'],
+        ['Forecast evaluation', 'Validation/test results, error groups, projection map and linked grid history'],
     ])
     p(sixth, "A self-contained HTML export embeds the recent data, historical aggregates, forecast "
              "results and Plotly runtime. Its date/authority controls and CSV downloads run locally. The "
@@ -244,21 +280,39 @@ def content(output, cluster):
                  "supersede the earlier network and scheduler permission failures; they do not establish "
                  "that a future revised dataset will require no maintenance.")
     else:
-        p(sixth, "The included operational evidence does not confirm both a successful source download "
-                 "and a successful scheduled run. Real network and scheduled execution remain unverified "
-                 "for this report build.")
+        p(sixth, "Scheduled execution evidence for this revision is pending. The release workflow supports "
+                 "building from locally retained inputs after verifying each file against its expected hash.")
     sixth.append(('heading2', 'Verification and remaining limits'))
     p(sixth, "The full local entry point rebuilds the original inputs; bundle reconciliation, dashboard "
              "AppTest and regression tests cover date boundaries, unknown severity, seasonal estimates, "
              "snapshot revisions, concurrency, truncated downloads and publication rollback. Offline "
-             "JavaScript filter totals reconcile to the corresponding Python outputs. Recorded Chrome "
-             "acceptance covers the six Streamlit tabs, online maps, filters and CSV download. The revised "
-             "offline file still needs complete end-user visual acceptance. Instructor submission rules "
-             "and team review remain separate; GitHub publication is pending.")
-    p(sixth, "Source: Department for Transport, Road safety open data (STATS19 collision, casualty and "
-             "vehicle files, official codebook and severity guidance). "
-             "https://www.gov.uk/government/statistical-data-sets/road-safety-open-data")
+             "JavaScript filter totals reconcile to the corresponding Python outputs. Team review "
+             "includes opening the standalone dashboard on the intended demonstration devices.")
+    screenshot = output / "figures/forecast_dashboard.png"
+    if screenshot.is_file():
+        sixth.append(("image", screenshot))
+        p(sixth, "Forecast view with projected grid locations and observed counts for the selected grid.")
     p(sixth, f"Frozen collision SHA-256: {sha}")
+
+    final = page("Reproduction, lessons and further work")
+    final.append(("heading2", "Run the project"))
+    p(final, "Open dashboard/GB_STATS19_Dashboard.html in a desktop browser for the frozen demo. "
+             "For a complete local build, install requirements-local.txt, run python src/update_release.py "
+             "--project ., and launch python -m streamlit run app.py. The repository README documents "
+             "local, update and course-cluster commands.")
+    p(final, "Repository and README: https://github.com/SHAOHANYANG/GB_Traffic_Project#readme")
+    p(final, "Department for Transport data and codebook: "
+             "https://www.gov.uk/government/statistical-data-sets/road-safety-open-data")
+    final.append(("heading2", "Technical challenges and lessons"))
+    p(final, "Separate supplement joins preserve the units of collisions, injured people and vehicles. "
+             "Retaining unavailable coordinates preserves the denominator for non-geographic measures. "
+             "Direct engine comparisons help identify mismatches in cleaning and aggregation; matched "
+             "query results are checked before interpreting runtime differences.")
+    final.append(("heading2", "Future improvements"))
+    p(final, "A release-timestamp backtest with archived snapshots could measure the effect of publication "
+             "lags. Finer geographic evaluation could test coverage differences and sparse-grid performance. "
+             "Travel-exposure data and harmonized boundaries would support better comparisons across places "
+             "and time.")
     return pages
 
 
@@ -309,11 +363,14 @@ def write_pdf(pages, destination):
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, PageBreak
     fonts = Path('C:/Windows/Fonts')
-    for name, filename in (('TNR', 'times.ttf'), ('TNR-Bold', 'timesbd.ttf')):
-        pdfmetrics.registerFont(TTFont(name, str(fonts / filename)))
-    normal = ParagraphStyle('Normal', fontName='TNR', fontSize=10.2, leading=12.2, spaceAfter=7)
-    heading = ParagraphStyle('Title', parent=normal, fontName='TNR-Bold', fontSize=16, leading=19, spaceAfter=12)
-    subheading = ParagraphStyle('Subheading', parent=normal, fontName='TNR-Bold', fontSize=12, leading=14, spaceBefore=5)
+    regular, bold = 'Times-Roman', 'Times-Bold'
+    if (fonts / 'times.ttf').is_file() and (fonts / 'timesbd.ttf').is_file():
+        regular, bold = 'TNR', 'TNR-Bold'
+        pdfmetrics.registerFont(TTFont(regular, str(fonts / 'times.ttf')))
+        pdfmetrics.registerFont(TTFont(bold, str(fonts / 'timesbd.ttf')))
+    normal = ParagraphStyle('Normal', fontName=regular, fontSize=10.2, leading=12.2, spaceAfter=7)
+    heading = ParagraphStyle('Title', parent=normal, fontName=bold, fontSize=16, leading=19, spaceAfter=12)
+    subheading = ParagraphStyle('Subheading', parent=normal, fontName=bold, fontSize=12, leading=14, spaceBefore=5)
     cell = ParagraphStyle('Cell', parent=normal, fontSize=9, leading=10.5, spaceAfter=0)
     story = []
     for i, page in enumerate(pages):
@@ -336,7 +393,7 @@ def write_pdf(pages, destination):
                 style = heading if kind == 'heading' else subheading if kind == 'heading2' else normal
                 story.append(Paragraph(escape(value), style))
     def footer(canvas, document):
-        canvas.setFont('TNR', 9)
+        canvas.setFont(regular, 9)
         canvas.drawString(54, 28, 'CSGY-6513-C | GB STATS19')
         canvas.drawRightString(558, 28, str(document.page))
     SimpleDocTemplate(str(destination), pagesize=(612,792), rightMargin=54, leftMargin=54,
@@ -346,7 +403,7 @@ def write_pdf(pages, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    parser.add_argument('cluster', type=Path)
+    parser.add_argument('cluster', type=Path, nargs='?', help='Course-cluster evidence directory, if available')
     parser.add_argument('destination', type=Path)
     args = parser.parse_args()
     pages = content(args.output, args.cluster)
@@ -355,7 +412,8 @@ def main():
     write_pdf(pages, args.destination / 'GB_STATS19_Project_Report.pdf')
     (args.destination / 'build_notes.json').write_text(json.dumps(dict(
         snapshot_sha256=read_json(args.output / 'data_quality.json')['snapshot_sha256'],
-        pdf_renderer='ReportLab from the same report content; Word COM export unavailable',
+        pdf_renderer='ReportLab from the same report content',
+        course_cluster_evidence_included=args.cluster is not None,
         authored_sections=len(pages)), indent=2) + '\n', encoding='utf-8')
 
 

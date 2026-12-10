@@ -4,11 +4,14 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")"
 dft="$PWD/collisions.csv"
 sha=7b80a3a8d9df7b54633a4019e73c8512ca052b166ca2afac0fff4d1448565edc
-if [[ $(id -un) != sy4782_nyu_edu ]]; then
-    echo 'Run under the personal NYU course account sy4782_nyu_edu.' >&2
+cluster_user=$(id -un)
+hive_database=${GB_STATS19_HIVE_DATABASE:-$cluster_user}
+if [[ ! $hive_database =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo 'Set GB_STATS19_HIVE_DATABASE to an existing personal Hive database name.' >&2
     exit 1
 fi
-root="$(hdfs getconf -confKey fs.defaultFS)/user/sy4782_nyu_edu/gb_stats19/$sha"
+hive_table="$hive_database.gb_stats19_${sha:0:8}"
+root="$(hdfs getconf -confKey fs.defaultFS)/user/$cluster_user/gb_stats19/$sha"
 raw="$root/raw/collisions.csv"
 parquet="$root/parquet"
 out="$PWD/results"
@@ -30,20 +33,21 @@ if [[ ! -f "$out/spark_quality.json" ]]; then
     spark-submit "${spark_args[@]}" src/prepare.py "$raw" "$parquet" "$out/spark_quality.json" --snapshot-sha256 "$sha"
 fi
 hdfs dfs -test -e "$parquet/_SUCCESS"
+spark-submit "${spark_args[@]}" src/spark_aggregates.py "$parquet" "$out"
 echo 'GB_SPARK_COMPLETE'
 
-beeline -u jdbc:hive2://localhost:10000 --hivevar "parquet_path=$parquet" \
+beeline -u jdbc:hive2://localhost:10000 --hivevar "parquet_path=$parquet" --hivevar "collision_table=$hive_table" \
     --silent=true --showHeader=false --outputformat=tsv2 -f sql/verify.hql > "$out/hive.tsv"
-beeline -u jdbc:hive2://localhost:10000 \
+beeline -u jdbc:hive2://localhost:10000 --hivevar "collision_table=$hive_table" \
     --silent=true --showHeader=false --outputformat=tsv2 -f sql/verify_authority.hql > "$out/hive_authority.tsv"
-python3 src/verify_cluster.py reference "$out" --authority
+python3 src/verify_cluster.py reference "$out" --authority --spark-aggregates
 echo 'GB_HIVE_COMPLETE'
 
 if [[ ! -f "$out/benchmarks/environment.json" ]]; then
     csv="$root/benchmark_csv_$(date -u +%Y%m%dT%H%M%SZ)"
     spark-submit "${spark_args[@]}" src/benchmark_spark.py "$parquet" "$csv" "$out/benchmarks" --repeats 3
 fi
-evidence=(spark_quality.json hive.tsv hive_authority.tsv cluster_validation.json benchmarks)
+evidence=(spark_quality.json spark_month.tsv spark_authority.tsv hive.tsv hive_authority.tsv cluster_validation.json benchmarks)
 if [[ ${GB_STATS19_LAYOUT_MATRIX:-0} == 1 ]]; then
     if [[ ! -f "$out/layout_benchmark/environment.json" ]]; then
         layouts="$root/benchmark_layouts_$(date -u +%Y%m%dT%H%M%SZ)"

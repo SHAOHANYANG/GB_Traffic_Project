@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from authority_names import load_authority_names, load_authority_notes
+from dashboard_data import projected_hotspots
 
 
 def serializable(frame):
@@ -63,9 +64,11 @@ def payload(output):
     result["forecast"] = serializable(comparison[comparison.phase.eq("test")].sort_values("mae"))
     projection, = models.glob("projection_*.csv")
     projection = pd.read_csv(projection)
+    if set(projection.snapshot_sha256) != {sha}:
+        raise ValueError("Forecast projection uses the wrong snapshot")
     result["target"], = projection.target_month.unique()
     result["cutoff"], = projection.forecast_data_cutoff.unique()
-    result["projection"] = serializable(projection.nlargest(10, "predicted"))
+    result["projection"] = serializable(projected_hotspots(projection))
     return result
 
 

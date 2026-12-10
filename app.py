@@ -9,7 +9,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from src.dashboard_data import select, severity_summary
+from src.dashboard_data import projected_hotspots, select, severity_summary
 from src.authority_names import load_authority_names, load_authority_notes, authority_label, matching_authorities
 
 
@@ -50,6 +50,12 @@ def download_selection(label, frame, filename):
     export = frame.assign(authority_filter=authority, authority_name=authority_names.get(authority, authority),
                           start_date=start, end_date=end, snapshot_sha256=version)
     st.download_button(label, export.to_csv(index=False), filename, "text/csv")
+
+
+def select_forecast_point(map_key, choice_key):
+    points = st.session_state[map_key].selection.points
+    if points:
+        st.session_state[choice_key] = int(points[-1]["customdata"][0])
 
 
 st.set_page_config(page_title="Great Britain Road Collisions", layout="wide")
@@ -312,10 +318,8 @@ with prediction:
     if not compare.is_file() or len(projections) != 1:
         st.info("Forecast results become available after backtesting.")
     else:
-        forecast = pd.read_csv(projections[0])
-        if set(forecast.snapshot_sha256) != {version}:
-            st.error("Forecast release does not match the selected dataset.")
-        else:
+        forecast = read_table(projections[0], version, ())
+        if not forecast.empty:
             st.caption("Great Britain grid backtest on the finalized release. The historical dashboard filters do not change the model.")
             st.dataframe(pd.read_csv(compare), hide_index=True)
             errors = OUTPUT / "models" / "error_breakdown.csv"
@@ -331,4 +335,30 @@ with prediction:
             target, = forecast.target_month.unique()
             cutoff, = forecast.forecast_data_cutoff.unique()
             st.caption(f"Projection for {target} using finalized counts through {cutoff}. The final observed outcome is unavailable in this release.")
-            st.dataframe(forecast.nlargest(10, "predicted")[[*GRID, "predicted", "model"]], hide_index=True)
+            top = projected_hotspots(forecast)
+            st.subheader("Projected Top 10")
+            options = dict(color="predicted", hover_data=GRID, custom_data=["rank"],
+                           hover_name="rank", color_continuous_scale="Viridis",
+                           labels={"predicted": "Projected collisions", "rank": "Rank"})
+            if online_basemap:
+                forecast_map = px.scatter_map(top, lat="latitude", lon="longitude", zoom=5,
+                                              map_style="open-street-map", **options)
+            else:
+                forecast_map = px.scatter(top, x="longitude", y="latitude", **options)
+            forecast_map.update_traces(marker={"size": 12})
+            map_key = f"forecast_map_{version}_{target}_{online_basemap}"
+            choice_key = f"forecast_rank_{version}_{target}"
+            st.plotly_chart(forecast_map, use_container_width=True, key=map_key,
+                            selection_mode="points", on_select=lambda: select_forecast_point(map_key, choice_key))
+            labels = top.set_index("rank").apply(lambda row: f"{int(row.grid_lat)}, {int(row.grid_lon)}", axis=1)
+            selected_rank = st.selectbox("Projected hotspot", top["rank"].tolist(), key=choice_key,
+                                         format_func=lambda rank: f"#{rank} · Grid {labels[rank]}")
+            chosen = top.loc[top["rank"].eq(selected_rank)].iloc[0]
+            st.write(f"Rank {selected_rank} · {chosen.predicted:.2f} projected collisions in {target}")
+            cell = spatial[spatial.grid_lat.eq(chosen.grid_lat) & spatial.grid_lon.eq(chosen.grid_lon)]
+            months = pd.date_range(minimum.replace(day=1), maximum.replace(day=1), freq="MS")
+            history = cell.set_index("collision_date").collision_count.resample("MS").sum().reindex(months, fill_value=0)
+            st.caption("Observed monthly collisions in this grid across all authorities in the 2024–2025 reporting window.")
+            st.line_chart(history.rename("Observed collisions"))
+            st.dataframe(top[["rank", *GRID, "predicted", "model"]], hide_index=True)
+            st.download_button("Download projected Top 10", top.to_csv(index=False), "projection_top10.csv", "text/csv")

@@ -2,8 +2,10 @@
 setlocal
 cd /d "%~dp0"
 
-set "DASHBOARD_PYTHON=D:\anaconda\python.exe"
-if not exist "%DASHBOARD_PYTHON%" set "DASHBOARD_PYTHON=python"
+if not defined DASHBOARD_PYTHON (
+    set "DASHBOARD_PYTHON=python"
+    if exist "%~dp0.venv\Scripts\python.exe" set "DASHBOARD_PYTHON=%~dp0.venv\Scripts\python.exe"
+)
 
 echo Starting the Great Britain road collision dashboard.
 echo Open http://127.0.0.1:8501 if the browser does not open automatically.

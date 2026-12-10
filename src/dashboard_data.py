@@ -48,3 +48,10 @@ def hotspot_counts(frame):
     ranks["latitude"] = (ranks.grid_lat + .5) * .01
     ranks["longitude"] = (ranks.grid_lon + .5) * .015
     return ranks
+
+
+def projected_hotspots(frame):
+    top = frame.sort_values(["predicted", *GRID], ascending=[False, True, True]).head(10)
+    return top.assign(rank=range(1, len(top) + 1),
+                      latitude=(top.grid_lat + .5) * .01,
+                      longitude=(top.grid_lon + .5) * .015)
