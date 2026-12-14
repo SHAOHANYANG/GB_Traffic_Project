@@ -50,6 +50,11 @@ python src/update_release.py --project .
 python -m streamlit run app.py
 ```
 
+On Windows, `start_dashboard.cmd`, `update_release.cmd` and `run_update_task.ps1`
+use the interpreter specified by `DASHBOARD_PYTHON` first. Otherwise they try
+`.venv\Scripts\python.exe`, `D:\anaconda\python.exe`, then `python` on `PATH`.
+Install the local requirements in the same environment.
+
 The update command initializes a clean checkout or refreshes an existing one.
 It downloads the official sources, builds an isolated release, validates it and
 activates it. Allow sufficient disk space for source files and generated releases.

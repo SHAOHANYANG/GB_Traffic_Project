@@ -3,8 +3,11 @@ $ErrorActionPreference = 'Stop'
 $pythonPath = $env:DASHBOARD_PYTHON
 if (-not $pythonPath) {
     $pythonPath = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
-    if (-not (Test-Path -LiteralPath $pythonPath)) {
-        $pythonPath = (Get-Command python -ErrorAction Stop).Source
+    if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
+        $pythonPath = 'D:\anaconda\python.exe'
+    }
+    if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
+        $pythonPath = (Get-Command python.exe -ErrorAction Stop).Source
     }
 }
 $logDirectory = Join-Path $PSScriptRoot 'data\releases'
