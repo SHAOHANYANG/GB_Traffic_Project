@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from authority_names import load_authority_names, load_authority_notes, historical_links
+from authority_names import load_authority_names, load_authority_notes
 from dashboard_data import projected_hotspots
 
 
@@ -42,9 +42,6 @@ def payload(output):
         frame["outcome"] = pd.to_numeric(frame.casualty_severity, errors="coerce") if kind == "casualty" else np.nan
         result[key] = json.loads(frame[["collision_date", "authority", "category_label", "outcome"]].to_json(orient="values"))
     history = pd.read_csv(tables / "road_context_year_decoded.csv")
-    if set(history.snapshot_sha256) != {sha}:
-        raise ValueError("Historical data uses the wrong snapshot")
-    result["historical_links"] = historical_links(history, result["authority_names"])
     histories = []
     for kind in ("road_type_label", "urban_or_rural_area_label"):
         for scope in ("national", "authority"):

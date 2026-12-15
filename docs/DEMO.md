@@ -23,20 +23,9 @@ offline coordinate plot. The standalone HTML uses longitude and latitude plots.
 | Recent trend | Start with Great Britain: 202,452 collisions in 2024-2025. Select Westminster (`E09000033`), 2025-01-01 to 2025-03-31: 235 collisions. Dates include both endpoints. |
 | Hotspots | Show concentration, Top 10 and a selected cell's monthly series. Authority changes update the ranking and series. Annual comparisons use 2024 and 2025, with count and coverage requirements. |
 | Conditions and users | Change weather, lighting and road-surface categories. Check counts, severity denominators and intervals. Distinguish people, vehicles and collisions. Export a CSV. |
-| Historical comparisons | Select Liverpool (`E08000012`) and 1979–2025 in the sidebar. Check 90,801 collisions, 47 observed years and the 1993 peak. Narrow to 2024–2025 for 1,694 collisions. Switch back to Recent trend to check that recent dates are unchanged. |
+| Historical comparisons | Show 1979-2025 by road type, urban/rural category and authority. Explain `legacy:` codes and the absence of harmonized historical boundaries. |
 | Statistics | Show shares and Wilson intervals for the selected scope, then the fixed two-year, month-adjusted comparison. A raw rural increase is not a confirmed significant trend. |
 | Forecast evaluation | Explain 2021-2023 candidate selection, 2024 validation and 2025 testing. Select a projected map marker and check the rank and observed monthly history. Download the projection. The trailing 12-month mean has MAE 0.698 and mean Top-10 overlap 39.17%. The January 2026 projection is unverified. |
-
-Historical years apply to the annual totals and road charts. The separate recent
-dates control trends, hotspots and recent detail. Fixed-period comparisons use
-the periods in their captions. The optional national comparison indexes each
-series to 100 in the first observed year for that area.
-
-A modern code includes an earlier series only when exactly one legacy and one
-modern code share the same official name and the periods are consecutive.
-Liverpool uses `legacy:91` through 1993 and `E08000012` from 1994. These are
-reported areas with potentially different boundaries. Enable **Include historical
-codes** to inspect an older code on its own. Missing years are left blank.
 
 In the recent national view, 202,450 collisions have usable coordinates; two are
 excluded from maps. Historical records without usable coordinates remain in

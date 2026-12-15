@@ -12,31 +12,14 @@ nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #cedcdf;margin:2
 nav button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px 15px}nav button[aria-selected=true]{font-weight:bold;color:#125f63;border-bottom-color:#125f63}
 .chart{min-height:360px;background:white;margin:14px 0}.table{overflow-x:auto;background:white;margin:14px 0 18px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:10px;text-align:left;border-bottom:1px solid #dce6e8;white-space:nowrap}th{background:#edf3f4}tr.is-selected{background:#e0f0ed}
 @media(max-width:850px){aside{position:static;width:100%;padding:18px;display:flex;flex-wrap:wrap;gap:12px}aside h2{width:100%}aside .control{flex:1;min-width:160px}main{margin-left:0;padding:22px}.metrics{grid-template-columns:repeat(2,1fr)}h1{font-size:25px}nav button{padding:10px}}
-[hidden]{display:none!important}
-.check{display:flex;align-items:center;gap:8px;margin-top:12px}
-.check input{width:auto}
-.years{display:flex;gap:12px}.years div{flex:1}.years label{margin-top:0}
-#history-metrics{grid-template-columns:repeat(3,1fr)}
-@media(max-width:600px){#history-metrics{grid-template-columns:1fr}}
 </style><script>__PLOTLY__</script></head><body>
-<aside><h2>Location</h2><label class="check"><input type="checkbox" id="former">Include historical codes</label><div class="control"><label for="authority-search">Find a place or code</label><input id="authority-search" type="search" placeholder="e.g. Westminster or E06000001" autocomplete="off"><p class="caption" id="authority-results" role="status"></p><label for="authority">Local authority</label><select id="authority"><option value="Great Britain">Great Britain — all areas</option></select><p class="caption" id="authority-selected"></p></div>
-<div class="control"><h2>Historical comparisons</h2><div class="years">
-<div><label for="first-year">From year</label><select id="first-year"></select></div>
-<div><label for="last-year">To year</label><select id="last-year"></select></div></div>
-<p class="caption">Annual totals and road comparisons only.</p></div>
-<h2>Recent analysis</h2><div class="control"><label for="start">Start date</label><input id="start" type="date" min="2024-01-01" max="2025-12-31"></div>
+<aside><h2>Reporting window</h2><div class="control"><label for="authority-search">Find a place or code</label><input id="authority-search" type="search" placeholder="e.g. Westminster or E06000001" autocomplete="off"><p class="caption" id="authority-results" role="status"></p><label for="authority">Local authority</label><select id="authority"><option value="Great Britain">Great Britain — all areas</option></select><p class="caption" id="authority-selected"></p></div>
+<div class="control"><label for="start">Start date</label><input id="start" type="date" min="2024-01-01" max="2025-12-31"></div>
 <div class="control"><label for="end">End date</label><input id="end" type="date" min="2024-01-01" max="2025-12-31"></div></aside>
 <main><h1>Great Britain road collisions</h1><p class="caption" id="snapshot"></p><p>Police-reported personal injury collisions on public roads.</p>
-<div id="recent-summary"><div class="metrics"><div class="metric"><span>Reported collisions</span><strong id="total">…</strong></div><div class="metric"><span>Serious or fatal share</span><strong id="share">…</strong></div>
+<div class="metrics"><div class="metric"><span>Reported collisions</span><strong id="total">…</strong></div><div class="metric"><span>Serious or fatal share</span><strong id="share">…</strong></div>
 <div class="metric"><span>Mapped collisions</span><strong id="mapped">…</strong></div><div class="metric"><span>People injured or killed</span><strong id="people">…</strong></div></div>
-<p id="status" role="status">Loading embedded data…</p></div>
-<div id="history-summary" hidden>
-<p id="history-scope"></p>
-<div class="metrics" id="history-metrics">
-<div class="metric"><span>Historical collisions</span><strong id="history-total"></strong></div>
-<div class="metric"><span>Years with records</span><strong id="history-years"></strong></div>
-<div class="metric"><span>Peak year</span><strong id="history-peak"></strong></div></div>
-<p class="caption" id="history-note"></p></div>
+<p id="status" role="status">Loading embedded data…</p>
 <nav role="tablist"><button data-tab="recent" aria-selected="true">Recent trend</button><button data-tab="hotspots">Hotspots</button><button data-tab="conditions">Conditions and users</button><button data-tab="history">Historical comparisons</button><button data-tab="statistics">Statistics</button><button data-tab="forecast">Forecast evaluation</button></nav>
 <section id="recent"><h2>Monthly collisions</h2><div id="trend-chart" class="chart"></div><button data-download="monthly_counts">Download monthly counts</button><h2>Weekday and hour</h2><div id="hour-chart" class="chart"></div></section>
 <section id="hotspots" hidden><h2>Collision concentration</h2><p>Coordinates are grouped into spatial bins. Colour represents reported collisions in the selected scope.</p><div id="density-chart" class="chart"></div><h2>Top 10 fixed grid cells</h2><p>Grid centres shown by longitude and latitude. Grid steps are 0.01° latitude and 0.015° longitude.</p><div id="map-chart" class="chart"></div><div id="hotspot-table" class="table"></div><button data-download="hotspots">Download Top 10</button>
@@ -44,11 +27,8 @@ nav button{background:transparent;border:0;border-bottom:3px solid transparent;b
 <section id="conditions" hidden><label for="condition">Road condition</label><select id="condition"><option value="8">Weather</option><option value="9">Light</option><option value="10">Road surface</option></select><div id="conditions-chart" class="chart"></div><div id="conditions-table" class="table"></div><button data-download="road_conditions">Download conditions</button>
 <h2>Casualty categories</h2><p>Records count injured or killed people. Pedestrian and cyclist categories use the official data guide.</p><div id="casualties-table" class="table"></div><button data-download="casualties">Download casualties</button>
 <h2>Vehicle categories</h2><p>These count vehicles. Collisions involving several vehicle categories contribute to each category.</p><div id="vehicles-table" class="table"></div><button data-download="vehicles">Download vehicles</button></section>
-<section id="history" hidden><h2>Annual reported injury collisions</h2>
-<label class="check" id="compare-label"><input id="compare-gb" type="checkbox">Compare with Great Britain (first observed year = 100)</label>
-<div id="annual-chart" class="chart"></div><button data-download="annual_totals">Download annual totals</button>
-<h2>Historical road comparisons</h2><label for="history-type">Historical grouping</label><select id="history-type"><option value="road_type_label">Road type</option><option value="urban_or_rural_area_label">Urban or rural</option></select><p>The sidebar area and historical years apply to both charts. Road classifications and reporting practices changed over time.</p><div id="history-chart" class="chart"></div><button data-download="historical_comparison">Download history</button></section>
-<section id="statistics" hidden><label for="statistic">Compare serious or fatal share by</label><select id="statistic"><option value="1">Local authority</option><option value="6">Weekday</option><option value="7">Hour</option><option value="11">Road type</option></select><div id="statistics-table" class="table"></div><p id="severity-note"></p><button data-download="severity_intervals">Download intervals</button>
+<section id="history" hidden><label for="history-authority">Historical local authority</label><select id="history-authority"><option value="Great Britain">Great Britain — all areas</option></select><label for="history-type">Historical grouping</label><select id="history-type"><option value="road_type_label">Road type</option><option value="urban_or_rural_area_label">Urban or rural</option></select><p>All available years for the historical authority selected above. Changing the sidebar authority also selects it here. Legacy codes remain separate. Earlier missing categories and coverage changes affect interpretation.</p><div id="history-chart" class="chart"></div><button data-download="historical_comparison">Download history</button></section>
+<section id="statistics" hidden><label for="statistic">Recorded severe or fatal proportion by</label><select id="statistic"><option value="1">Local authority</option><option value="6">Weekday</option><option value="7">Hour</option><option value="11">Road type</option></select><p id="severity-note"></p><div id="statistics-table" class="table"></div><button data-download="severity_intervals">Download intervals</button>
 <h2>Calendar-month adjusted change</h2><p>Fixed 2024–2025 period. Poisson year effect with month indicators and calendar-day offset. Quasi-Poisson uncertainty and within-family multiple-comparison adjustment. Reporting changes and time dependence limit interpretation.</p><div id="adjusted-table" class="table"></div><button data-download="adjusted_changes">Download adjusted change</button></section>
 <section id="forecast" hidden><h2>2025 historical test</h2><p id="forecast-note"></p><p>The backtest and projection describe national candidate grids. Date and authority controls apply to the descriptive pages.</p><div id="forecast-table" class="table"></div><button data-download="forecast_evaluation">Download evaluation</button>
 <h2>Next-month projected Top 10</h2><p>Select a grid on the map or in the list to see its observed monthly collisions.</p><div id="projection-map" class="chart"></div>

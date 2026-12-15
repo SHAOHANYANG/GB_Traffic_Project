@@ -15,7 +15,6 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from dashboard_data import projected_hotspots, select, severity_summary
-from authority_names import historical_links
 from analysis import require_reporting_coverage
 from regional_trends import compare as compare_regions
 from release_snapshot import compare
@@ -25,16 +24,6 @@ from verify_cluster import verify_spark
 
 
 class DashboardChecks(unittest.TestCase):
-    def test_history_links_only_unique_consecutive_codes(self):
-        names = {"legacy:91": "Liverpool", "E08000012": "Liverpool"}
-        history = pd.DataFrame({"year": [1993, 1994], "authority": list(names)})
-        self.assertEqual(historical_links(history, names),
-                         {"E08000012": {"legacy": "legacy:91", "from_year": 1994}})
-        for year in (1993, 1995):
-            self.assertFalse(historical_links(history.assign(year=[1993, year]), names))
-        history.loc[2] = [2025, "E08000099"]
-        self.assertFalse(historical_links(history, names | {"E08000099": "Liverpool"}))
-
     def test_projection_ranks_tied_cells_and_locates_centres(self):
         candidates = pd.DataFrame({"grid_lat": [5100, 5100, 5200],
                                    "grid_lon": [-2, -3, -1], "predicted": [1.0, 1.0, 2.0]})

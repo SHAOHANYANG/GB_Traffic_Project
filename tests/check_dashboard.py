@@ -56,44 +56,15 @@ assert "Monday" in app.tabs[4].dataframe[1].value["Weekday"].values
 assert any(item.value.startswith('Rank 2 ·') for item in app.markdown)
 
 
-def history_metrics():
-    assert not app.exception, app.exception
-    return [m.value for m in app.tabs[3].metric]
-
-
 app.selectbox(key="authority").set_value("E08000012")
 app.selectbox(key="severity_dimension").set_value("authority")
 app.date_input(key="date_range").set_value((dt.date(2024, 1, 1), dt.date(2025, 12, 31)))
 app.run()
-assert history_metrics() == ["90,801", "47", "1993"]
+assert not app.exception, app.exception
+assert app.metric[0].value == "1,694"
 local = app.tabs[4].dataframe[1].value.iloc[0]
 assert local.tolist()[:3] == ["Liverpool", 1694, 376]
 assert round(local["Serious or fatal share"], 1) == 22.2
 assert local["95% confidence interval"] == "20.3%–24.2%"
-app.date_input(key="date_range").set_value((dt.date(2025, 1, 1), dt.date(2025, 3, 31)))
-app.slider(key="historical_years").set_range(1993, 1994)
-app.checkbox(key="history_compare").set_value(True)
-app.run()
-assert history_metrics() == ["6,120", "2", "1993"]
-app.slider(key="historical_years").set_range(2025, 2025)
-app.run()
-assert history_metrics() == ["853", "1", "2025"]
-app.selectbox(key="authority").set_value("Great Britain")
-app.run()
-assert history_metrics() == ["101,525", "1", "2025"]
-app.slider(key="historical_years").set_range(1979, 2025)
-app.run()
-assert history_metrics() == ["9,116,617", "47", "1989"]
-assert app.metric[0].value == "23,769"
-assert app.date_input(key="date_range").value == (dt.date(2025, 1, 1), dt.date(2025, 3, 31))
-app.checkbox(key="former_codes").set_value(True)
-app.run()
-app.selectbox(key="authority").set_value("legacy:91")
-app.run()
-assert history_metrics() == ["38,142", "15", "1993"]
-app.slider(key="historical_years").set_range(2000, 2010)
-app.run()
-assert history_metrics() == []
-assert any("No records for these historical years" in message.value for message in app.info)
-print(json.dumps(dict(passed=True, historical_filters=True, tabs=6, national_collisions=202452, local_quarter_collisions=235,
+print(json.dumps(dict(passed=True, tabs=6, national_collisions=202452, local_quarter_collisions=235,
                       place_name_search=True, retained_selection_after_unmatched_search=True)))
