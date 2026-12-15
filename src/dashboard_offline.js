@@ -43,9 +43,19 @@ function summarizeRows(rows, keyIndex) {
     }).sort((a,b) => b.collisions-a.collisions || a.group.localeCompare(b.group));
 }
 
+function conditionDisplay(summary, key) {
+    const heading = {8:'Weather', 9:'Lighting', 10:'Road surface'}[key];
+    const columns = [heading, 'Valid records', 'Serious or fatal', 'Serious or fatal (%)'];
+    const rows = summary.map(item => ({
+        [heading]:item.group, 'Valid records':item.severity_known, 'Serious or fatal':item.severe_or_fatal,
+        'Serious or fatal (%)':item.ksi_share == null ? '—' : (100 * item.ksi_share).toFixed(1) + '%'
+    }));
+    return {columns, rows};
+}
+
 function severityDisplay(summary, key, names) {
     const heading = {1:'Local authority', 6:'Weekday', 7:'Hour', 11:'Road type'}[key];
-    const columns = [heading, 'Total collisions', 'Serious or fatal', 'Serious or fatal share', '95% confidence interval'];
+    const columns = [heading, 'Total collisions', 'Serious or fatal', 'Serious or fatal (%)', '95% confidence interval'];
     const percent = value => value == null ? '—' : (100 * value).toFixed(1) + '%';
     const counts = new Map();
     if (key === 1) for (const {group} of summary) {
@@ -61,10 +71,21 @@ function severityDisplay(summary, key, names) {
             label = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][item.group-1] || 'Unknown';
         } else if (key === 7 && label !== 'Unknown') label = label.padStart(2, '0') + ':00';
         return {[heading]:label, 'Total collisions':item.collisions, 'Serious or fatal':item.severe_or_fatal,
-            'Serious or fatal share':percent(item.ksi_share),
+            'Serious or fatal (%)':percent(item.ksi_share),
             '95% confidence interval':item.ci_low == null ? '—' : percent(item.ci_low)+'–'+percent(item.ci_high)};
     });
     return {columns, rows};
+}
+
+function adjustedDisplay(rows, names) {
+    const change = ratio => (ratio >= 1 ? '+' : '') + ((ratio - 1) * 100).toFixed(1) + '%';
+    return rows.map(row => {
+        const estimated = row.status === 'estimated';
+        const reason = row.status === 'insufficient_counts' ? 'Under 100 collisions in a year' : 'Missing months';
+        return {'Area':names[row.region] || row.region, '2024 collisions':row.count_2024, '2025 collisions':row.count_2025,
+            'Daily change (%)':estimated ? change(row.rate_ratio) : '—',
+            '95% confidence interval':estimated ? change(row.ci_low)+' to '+change(row.ci_high) : reason};
+    });
 }
 
 function rankHotspots(rows) {
@@ -78,6 +99,16 @@ function rankHotspots(rows) {
     }
     return [...cells.values()].sort((a,b) => b.collisions-a.collisions || a.grid_lat-b.grid_lat || a.grid_lon-b.grid_lon)
         .slice(0,10).map((cell,index) => ({rank: index+1, ...cell}));
+}
+
+function hotspotComparison(change) {
+    if (change?.coverage_status !== 'present_in_final_release') {
+        return 'A full-year comparison is unavailable because some months are missing.';
+    }
+    const ranking = change.persistent_top10_both_years
+        ? 'This cell ranked in the top 10 in both years.'
+        : 'This cell fell outside the top 10 in at least one year.';
+    return `Full-year collision counts · ${change.count_2024} in 2024 and ${change.count_2025} in 2025. ${ranking}`;
 }
 
 function supplementRows(data, key, start, end, authority) {
@@ -109,7 +140,8 @@ function gridMonthlyCounts(rows, cell, start, end) {
 }
 
 if (typeof module !== 'undefined') module.exports = {
-    selectRows, summarizeRows, severityDisplay, rankHotspots, supplementRows, authorityLabel, matchingAuthorities, gridMonthlyCounts
+    adjustedDisplay,
+    selectRows, summarizeRows, conditionDisplay, severityDisplay, rankHotspots, hotspotComparison, supplementRows, authorityLabel, matchingAuthorities, gridMonthlyCounts
 };
 
 async function startDashboard() {
@@ -149,12 +181,13 @@ async function startDashboard() {
     function plot(id, traces, extra={}) {
         return Plotly.react(id,traces,{...layout,...extra},{responsive:true,displaylogo:false});
     }
-    function table(id, rows, columns) {
+    const monthAxes = {xaxis:{title:{text:'Month'}}, yaxis:{title:{text:'Reported collisions'},automargin:true}};
+    function table(id, rows, columns, headings={}) {
         const target=element(id);
         target.replaceChildren();
         const table=document.createElement('table');
         const head=document.createElement('tr');
-        for (const column of columns) {const cell=document.createElement('th'); cell.textContent=column; head.appendChild(cell);}
+        for (const column of columns) {const cell=document.createElement('th'); cell.textContent=headings[column] || column; head.appendChild(cell);}
         table.appendChild(head);
         for (const row of rows) {
             const line=document.createElement('tr');
@@ -184,9 +217,9 @@ async function startDashboard() {
         const index=Number(element('hotspot').value || 0);
         const cell=selectedHotspots[index];
         const months=gridMonthlyCounts(rows,cell,element('start').value,element('end').value);
-        plot('hotspot-trend',[{x:months.map(row=>row[0]),y:months.map(row=>row[1]),type:'scatter',mode:'lines+markers',line:{color:'#1b7074'}}]);
+        plot('hotspot-trend',[{x:months.map(row=>row[0]),y:months.map(row=>row[1]),type:'scatter',mode:'lines+markers',line:{color:'#1b7074'},name:'Collisions'}],monthAxes);
         const change=data.changes.find(row=>cell && row.scope===authority.value && row.grid_lat===cell.grid_lat && row.grid_lon===cell.grid_lon);
-        table('hotspot-change',change?[change]:[],['count_2024','count_2025','direction','months_higher','months_lower','persistent_top10_both_years','coverage_status']);
+        element('hotspot-change').textContent=cell ? hotspotComparison(change) : '';
     }
     function render() {
         const note=(data.authority_notes || {})[authority.value];
@@ -198,9 +231,11 @@ async function startDashboard() {
             return;
         }
         const rows=selectRows(data,start,end,authority.value);
-        element('status').textContent=rows.length?'First and last months may contain partial selected periods.':'No records match this selection.';
         const known=rows.filter(row=>row[4]!==null).length;
         const severe=rows.filter(row=>row[4]!==null && row[4]<=2).length;
+        element('status').textContent=rows.length
+            ? 'Of '+number(known)+' collisions with known severity, '+number(severe)+' involved a serious injury or death. Valid records have usable coordinates for hotspot analysis. One collision can injure or kill several people.'
+            : 'No records match this selection.';
         element('total').textContent=number(rows.length);
         element('share').textContent=known?`${(100*severe/known).toFixed(1)}%`:'Unavailable';
         element('mapped').textContent=number(rows.filter(row=>row[2]!==null).length);
@@ -208,11 +243,13 @@ async function startDashboard() {
         const monthly=new Map();
         for (const row of rows) monthly.set(row[0].slice(0,7),(monthly.get(row[0].slice(0,7))||0)+1);
         const trend=[...monthly.entries()].sort();
-        plot('trend-chart',[{x:trend.map(row=>row[0]),y:trend.map(row=>row[1]),type:'scatter',mode:'lines+markers',line:{color:'#1b7074'}}]);
+        plot('trend-chart',[{x:trend.map(row=>row[0]),y:trend.map(row=>row[1]),type:'scatter',mode:'lines+markers',line:{color:'#1b7074'},name:'Collisions'}],monthAxes);
         download('monthly_counts',trend.map(row=>({month:row[0],collisions:row[1]})));
         const timed=Array.from({length:7},()=>Array(24).fill(0));
         for (const row of rows) if (row[6]!==null && row[7]!==null) timed[row[6]-1][row[7]]++;
-        plot('hour-chart',[{z:timed,x:Array.from({length:24},(_,i)=>i),y:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],type:'heatmap',colorscale:'Viridis'}]);
+        plot('hour-chart',[{z:timed,x:Array.from({length:24},(_,i)=>i),y:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],type:'heatmap',colorscale:'Viridis',
+            hovertemplate:'%{y} · %{x:02d}:00–%{x:02d}:59<br>%{z:,} collisions<extra></extra>',colorbar:{title:{text:'Collisions'}}}],
+            {xaxis:{title:{text:'Hour of day (24-hour clock)'}},yaxis:{title:{text:'Day of week'},automargin:true}});
         selectedHotspots=rankHotspots(rows);
         const density=new Map();
         for (const row of rows) if (row[2]!==null) {
@@ -223,40 +260,48 @@ async function startDashboard() {
         }
         const concentrations=[...density.values()];
         plot('density-chart',[{type:'histogram2d',x:concentrations.map(cell=>cell.longitude),y:concentrations.map(cell=>cell.latitude),
-            z:concentrations.map(cell=>cell.count),histfunc:'sum',nbinsx:60,nbinsy:60,colorscale:'Viridis'}],
-            {xaxis:{title:'Longitude'},yaxis:{title:'Latitude'}});
+            z:concentrations.map(cell=>cell.count),histfunc:'sum',nbinsx:60,nbinsy:60,colorscale:'Viridis',colorbar:{title:{text:'Collisions'}},
+            hovertemplate:'Longitude %{x}<br>Latitude %{y}<br>%{z:,} collisions<extra></extra>'}],
+            {xaxis:{title:{text:'Longitude'}},yaxis:{title:{text:'Latitude'}}});
         plot('map-chart',[{x:selectedHotspots.map(row=>(row.grid_lon+.5)*.015),y:selectedHotspots.map(row=>(row.grid_lat+.5)*.01),
             mode:'markers',type:'scatter',text:selectedHotspots.map(row=>`Rank ${row.rank} · ${row.collisions} collisions`),
-            marker:{size:selectedHotspots.map(row=>8+Math.sqrt(row.collisions)*2),color:selectedHotspots.map(row=>row.collisions),colorscale:'Viridis',showscale:true}}],
-            {xaxis:{title:'Longitude'},yaxis:{title:'Latitude'}});
-        table('hotspot-table',selectedHotspots,['rank','grid_lat','grid_lon','collisions']);
+            marker:{size:selectedHotspots.map(row=>8+Math.sqrt(row.collisions)*2),color:selectedHotspots.map(row=>row.collisions),colorscale:'Viridis',showscale:true,colorbar:{title:{text:'Collisions'}}}}],
+            {xaxis:{title:{text:'Longitude'}},yaxis:{title:{text:'Latitude'}}});
+        table('hotspot-table',selectedHotspots,['rank','grid_lat','grid_lon','collisions'],
+            {rank:'Rank',grid_lat:'Grid row',grid_lon:'Grid column',collisions:'Collisions'});
         download('hotspots',selectedHotspots);
         element('hotspot').replaceChildren();
-        selectedHotspots.forEach((cell,index)=>{const option=document.createElement('option');option.value=index;option.textContent=`${cell.rank} · ${cell.grid_lat}, ${cell.grid_lon}`;element('hotspot').appendChild(option);});
+        selectedHotspots.forEach((cell,index)=>{const option=document.createElement('option');option.value=index;option.textContent=`Rank ${cell.rank} · Row ${cell.grid_lat}, column ${cell.grid_lon} · ${cell.collisions} collisions`;element('hotspot').appendChild(option);});
         hotspotTrend(rows);
         const metricIndex=Number(element('condition').value);
         const conditions=summarizeRows(rows,metricIndex);
-        plot('conditions-chart',[{x:conditions.map(row=>row.group),y:conditions.map(row=>row.collisions),type:'bar',marker:{color:'#1b7074'}}]);
-        table('conditions-table',conditions,['group','collisions','severity_known','severe_or_fatal','ksi_share','ci_low','ci_high']);
+        const conditionView=conditionDisplay(conditions,metricIndex);
+        plot('conditions-chart',[{x:conditions.map(row=>row.group),y:conditions.map(row=>row.collisions),type:'bar',name:'Collisions',marker:{color:'#1b7074'}}],
+            {xaxis:{title:{text:conditionView.columns[0]},automargin:true},yaxis:monthAxes.yaxis});
+        table('conditions-table',conditionView.rows,conditionView.columns);
         download('road_conditions',conditions);
         for (const kind of ['casualties','vehicles']) {
             const summary=supplementRows(data,kind,start,end,authority.value);
-            table(`${kind}-table`,summary,kind==='casualties'?['category','records','fatal_casualties']:['category','records']);
+            if (kind==='casualties') table('casualties-table',summary,['category','records','fatal_casualties'],
+                {category:'Road user',records:'People injured or killed',fatal_casualties:'Deaths'});
+            else table('vehicles-table',summary,['category','records'],{category:'Vehicle type',records:'Vehicles'});
             download(kind,summary);
         }
         const dimension=Number(element('statistic').value);
         const severity=summarizeRows(rows,dimension);
         const display=severityDisplay(severity,dimension,authorityNames);
         table('statistics-table',display.rows,display.columns);
-        element('severity-note').textContent=`Shares and Wilson intervals use ${number(known)} collisions with known severity · ${number(rows.length-known)} excluded`;
+        element('severity-note').textContent=`Each row shows all collisions and how many involved a serious injury or death. Percentages use reports with known severity (${number(known)} included, ${number(rows.length-known)} excluded).`;
         download('severity_intervals',severity);
         const adjusted=data.trends.filter(row=>authority.value==='Great Britain'?row.scope==='national':row.scope==='authority'&&row.region===authority.value);
-        table('adjusted-table',adjusted,['region','status','rate_ratio','ci_low','ci_high','q_value','q_value_by','pearson_dispersion']);
+        const changes=adjustedDisplay(adjusted,authorityNames);
+        table('adjusted-table',changes,Object.keys(changes[0] || {}));
         download('adjusted_changes',adjusted,false);
         const historyType=element('history-type').value;
         const histories=data.history.filter(row=>row.scope===element('history-authority').value && row.kind===historyType);
         const names=[...new Set(histories.map(row=>row.category))];
-        plot('history-chart',names.map(name=>{const series=histories.filter(row=>row.category===name).sort((a,b)=>a.year-b.year);return {x:series.map(row=>row.year),y:series.map(row=>row.collisions),type:'scatter',mode:'lines',name};}));
+        plot('history-chart',names.map(name=>{const series=histories.filter(row=>row.category===name).sort((a,b)=>a.year-b.year);return {x:series.map(row=>row.year),y:series.map(row=>row.collisions),type:'scatter',mode:'lines',name};}),
+            {xaxis:{title:{text:'Year'},tickformat:'d'},yaxis:monthAxes.yaxis,legend:{title:{text:historyType==='road_type_label'?'Road type':'Urban or rural area'}}});
         download('historical_comparison',histories,false);
     }
     for (const id of ['authority','start','end','condition','statistic','history-type','history-authority']) element(id).addEventListener('change',render);
