@@ -52,3 +52,24 @@ def matching_authorities(codes, names, query=""):
     return sorted((code for code in set(codes) if code != GB
                    and all(term in search_text(f"{names.get(code, '')} {code}") for term in terms)),
                   key=lambda code: (names.get(code, code).casefold(), code))
+
+
+def historical_links(history, names):
+    """Link unique same-name series only at the consecutive legacy-to-ONS handoff.
+
+    Keep the source codes intact. This is a name-based series, not a boundary crosswalk.
+    """
+    spans = history.groupby("authority").year.agg(["min", "max"])
+    groups = {}
+    for code in spans.index:
+        if code in names and code != "UNKNOWN":
+            groups.setdefault(names[code].strip().casefold(), []).append(code)
+    links = {}
+    for codes in groups.values():
+        if len(codes) != 2:
+            continue
+        old, new = sorted(codes, key=lambda code: spans.at[code, "min"])
+        if (old.startswith("legacy:") and re.fullmatch(r"[ESW]\d{8}", new)
+                and spans.at[old, "max"] + 1 == spans.at[new, "min"]):
+            links[new] = {"legacy": old, "from_year": int(spans.at[new, "min"])}
+    return links

@@ -43,6 +43,30 @@ function summarizeRows(rows, keyIndex) {
     }).sort((a,b) => b.collisions-a.collisions || a.group.localeCompare(b.group));
 }
 
+function severityDisplay(summary, key, names) {
+    const heading = {1:'Local authority', 6:'Weekday', 7:'Hour', 11:'Road type'}[key];
+    const columns = [heading, 'Total collisions', 'Serious or fatal', 'Serious or fatal share', '95% confidence interval'];
+    const percent = value => value == null ? '—' : (100 * value).toFixed(1) + '%';
+    const counts = new Map();
+    if (key === 1) for (const {group} of summary) {
+        const name = names[group] || group;
+        counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    const rows = summary.map(item => {
+        let label = item.group;
+        if (key === 1) {
+            label = names[item.group] || item.group;
+            if (counts.get(label) > 1) label = authorityLabel(item.group, names);
+        } else if (key === 6) {
+            label = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][item.group-1] || 'Unknown';
+        } else if (key === 7 && label !== 'Unknown') label = label.padStart(2, '0') + ':00';
+        return {[heading]:label, 'Total collisions':item.collisions, 'Serious or fatal':item.severe_or_fatal,
+            'Serious or fatal share':percent(item.ksi_share),
+            '95% confidence interval':item.ci_low == null ? '—' : percent(item.ci_low)+'–'+percent(item.ci_high)};
+    });
+    return {columns, rows};
+}
+
 function rankHotspots(rows) {
     const cells = new Map();
     for (const row of rows) {
@@ -84,8 +108,20 @@ function gridMonthlyCounts(rows, cell, start, end) {
     return [...months];
 }
 
+function historicalSeries(data, area, start, end, kind) {
+    const link=data.historical_links[area];
+    const codes=new Set(link ? [area,link.legacy] : [area]);
+    const groups=data.history.filter(row=>codes.has(row.scope) && row.kind===kind &&
+        row.year>=start && row.year<=end).sort((a,b)=>a.year-b.year);
+    const totals=new Map();
+    for (const row of groups) totals.set(row.year,(totals.get(row.year)||0)+row.collisions);
+    const annual=Array.from(totals,([year,collisions])=>({year,collisions}));
+    const peak=annual.reduce((best,row)=>!best || row.collisions>best.collisions ? row : best,null);
+    return {groups,annual,peak,total:annual.reduce((sum,row)=>sum+row.collisions,0)};
+}
+
 if (typeof module !== 'undefined') module.exports = {
-    selectRows, summarizeRows, rankHotspots, supplementRows, authorityLabel, matchingAuthorities, gridMonthlyCounts
+    selectRows, summarizeRows, severityDisplay, rankHotspots, supplementRows, authorityLabel, matchingAuthorities, gridMonthlyCounts, historicalSeries
 };
 
 async function startDashboard() {
@@ -100,10 +136,17 @@ async function startDashboard() {
         const option=document.createElement('option');
         option.value=code;option.textContent=authorityLabel(code,authorityNames);return option;
     }
+    const allCodes=[...new Set(data.history.map(row=>row.scope))];
+    const years=[...new Set(data.history.map(row=>row.year))].sort((a,b)=>a-b);
+    for (const year of years) {
+        for (const id of ['first-year','last-year']) element(id).add(new Option(year,year));
+    }
+    element('last-year').value=years[years.length-1];
     function refreshAuthorityOptions() {
         const query=element('authority-search').value;
-        const selected=authority.value || 'Great Britain';
-        const matches=matchingAuthorities(data.authorities,authorityNames,query);
+        const codes=element('former').checked ? allCodes : data.authorities;
+        const selected=codes.includes(authority.value) ? authority.value : 'Great Britain';
+        const matches=matchingAuthorities(codes,authorityNames,query);
         const options=['Great Britain',...matches];
         if (!options.includes(selected)) options.splice(1,0,selected);
         authority.replaceChildren(...options.map(authorityOption));
@@ -114,9 +157,7 @@ async function startDashboard() {
     }
     refreshAuthorityOptions();
     element('authority-search').addEventListener('input',refreshAuthorityOptions);
-    for (const code of matchingAuthorities(data.history.map(row=>row.scope),authorityNames))
-        element('history-authority').appendChild(authorityOption(code));
-    authority.addEventListener('change',()=>{element('history-authority').value=authority.value;});
+    element('former').addEventListener('change',()=>{refreshAuthorityOptions();render();});
     element('start').value=data.start;
     element('end').value=data.end;
     element('snapshot').textContent=`Source DfT STATS19 · Snapshot ${data.sha.slice(0,12)} · Latest collision ${data.latest}`;
@@ -164,9 +205,64 @@ async function startDashboard() {
         const change=data.changes.find(row=>cell && row.scope===authority.value && row.grid_lat===cell.grid_lat && row.grid_lon===cell.grid_lon);
         table('hotspot-change',change?[change]:[],['count_2024','count_2025','direction','months_higher','months_lower','persistent_top10_both_years','coverage_status']);
     }
+    function renderHistory() {
+        if (element('history').hidden) return;
+        const area=authority.value;
+        const name=authorityNames[area] || area;
+        const start=Number(element('first-year').value);
+        const end=Number(element('last-year').value);
+        const kind=element('history-type').value;
+        const {groups,annual,peak,total}=historicalSeries(data,area,start,end,kind);
+        const link=data.historical_links[area];
+        element('history-scope').textContent=name+' · '+start+'–'+end;
+        element('history-total').textContent=annual.length ? number(total) : '—';
+        element('history-years').textContent=annual.length;
+        element('history-peak').textContent=peak ? peak.year : '—';
+        const notes=[];
+        if (link && start<link.from_year) notes.push('Same-name series · '+link.legacy+' through '+
+            (link.from_year-1)+', '+area+' from '+link.from_year+'. Historical boundaries may differ.');
+        if (!annual.length) notes.push('No historical records for this selection. Try different years or an earlier code.');
+        else if (annual.length<end-start+1) notes.push('Only years with observations count toward the total.');
+        element('history-note').textContent=notes.join(' ');
+        element('compare-label').hidden=area==='Great Britain' || !annual.length;
+        const compare=!element('compare-label').hidden && element('compare-gb').checked;
+        const yearsShown=years.filter(year=>year>=start && year<=end);
+        function trace(name,rows,field) {
+            const values=new Map(rows.map(row=>[row.year,row[field]]));
+            return {name,x:yearsShown,y:yearsShown.map(year=>values.get(year) ?? null),type:'scatter',mode:'lines+markers'};
+        }
+        const traces=[];
+        if (compare) {
+            const gb=historicalSeries(data,'Great Britain',start,end,kind).annual;
+            const values=new Map(gb.map(row=>[row.year,row.collisions]));
+            for (const row of annual) {
+                row.area_index=100*row.collisions/annual[0].collisions;
+                row.national_index=100*values.get(row.year)/values.get(annual[0].year);
+            }
+            traces.push(trace(name,annual,'area_index'),trace('Great Britain',annual,'national_index'));
+        } else if (annual.length) traces.push(trace(name,annual,'collisions'));
+        const axis={tickformat:'d',dtick:end-start<12 ? 1 : undefined,title:'Year'};
+        plot('annual-chart',traces,{xaxis:axis,yaxis:{title:compare?'Index':'Collisions'}});
+        const names=[...new Set(groups.map(row=>row.category))];
+        plot('history-chart',names.map(label=>trace(label,groups.filter(row=>row.category===label),'collisions')),
+             {xaxis:axis,yaxis:{title:'Collisions'}});
+        for (const [id,rows] of [['annual_totals',annual],['historical_comparison',groups]]) {
+            const records=rows.map(row=>({...row,authority_filter:area,area:name,start_year:start,end_year:end}));
+            download(id,records,false);
+            document.querySelector('[data-download="'+id+'"]').disabled=!records.length;
+        }
+    }
+    for (const id of ['first-year','last-year','history-type','compare-gb']) {
+        element(id).addEventListener('change',()=>{
+            if (Number(element('first-year').value)>Number(element('last-year').value))
+                element(id==='first-year'?'last-year':'first-year').value=element(id).value;
+            renderHistory();
+        });
+    }
     function render() {
         const note=(data.authority_notes || {})[authority.value];
         element('authority-selected').textContent=`Selected: ${authorityLabel(authority.value,authorityNames)}${note ? '. '+note : ''}`;
+        renderHistory();
         const start=element('start').value;
         const end=element('end').value;
         if (!start || !end || start>end || start<data.start || end>data.end) {
@@ -220,23 +316,24 @@ async function startDashboard() {
             table(`${kind}-table`,summary,kind==='casualties'?['category','records','fatal_casualties']:['category','records']);
             download(kind,summary);
         }
-        const severity=summarizeRows(rows,Number(element('statistic').value));
-        table('statistics-table',severity,['group','collisions','severity_known','severe_or_fatal','ksi_share','ci_low','ci_high']);
+        const dimension=Number(element('statistic').value);
+        const severity=summarizeRows(rows,dimension);
+        const display=severityDisplay(severity,dimension,authorityNames);
+        table('statistics-table',display.rows,display.columns);
+        element('severity-note').textContent=`Shares and Wilson intervals use ${number(known)} collisions with known severity · ${number(rows.length-known)} excluded`;
         download('severity_intervals',severity);
         const adjusted=data.trends.filter(row=>authority.value==='Great Britain'?row.scope==='national':row.scope==='authority'&&row.region===authority.value);
         table('adjusted-table',adjusted,['region','status','rate_ratio','ci_low','ci_high','q_value','q_value_by','pearson_dispersion']);
         download('adjusted_changes',adjusted,false);
-        const historyType=element('history-type').value;
-        const histories=data.history.filter(row=>row.scope===element('history-authority').value && row.kind===historyType);
-        const names=[...new Set(histories.map(row=>row.category))];
-        plot('history-chart',names.map(name=>{const series=histories.filter(row=>row.category===name).sort((a,b)=>a.year-b.year);return {x:series.map(row=>row.year),y:series.map(row=>row.collisions),type:'scatter',mode:'lines',name};}));
-        download('historical_comparison',histories,false);
     }
-    for (const id of ['authority','start','end','condition','statistic','history-type','history-authority']) element(id).addEventListener('change',render);
+    for (const id of ['authority','start','end','condition','statistic']) element(id).addEventListener('change',render);
     element('hotspot').addEventListener('change',()=>hotspotTrend(selectRows(data,element('start').value,element('end').value,authority.value)));
     for (const tab of document.querySelectorAll('[data-tab]')) tab.addEventListener('click',()=>{
         for (const button of document.querySelectorAll('[data-tab]')) button.setAttribute('aria-selected',String(button===tab));
         for (const page of document.querySelectorAll('section')) page.hidden=page.id!==tab.dataset.tab;
+        element('recent-summary').hidden=tab.dataset.tab==='history';
+        element('history-summary').hidden=tab.dataset.tab!=='history';
+        renderHistory();
         requestAnimationFrame(()=>document.querySelectorAll('section:not([hidden]) .js-plotly-plot').forEach(plot=>Plotly.Plots.resize(plot)));
     });
     table('forecast-table',data.forecast,['model','mae','rmse','top10_overlap']);
