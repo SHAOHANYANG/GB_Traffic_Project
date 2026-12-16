@@ -31,7 +31,7 @@ Chinese product label to `WPS Writer`. Extracted page text is unchanged; all
 three pages rendered pixel-identically to the retained original.
 
 Report preparation was deferred at this stage because the project and team
-review were ongoing. Commit `2ddabe1` removed the draft Word/PDF files and build notes from the current
+review were ongoing. Commit `64febc3` removed the draft Word/PDF files and build notes from the current
 shared branch. Local copies remain in `report/`, which is ignored by Git. Existing
 history has not been rewritten. The earlier drafts were not final submissions.
 
@@ -41,10 +41,10 @@ The repository is `https://github.com/SHAOHANYANG/GB_Traffic_Project`. It initia
 contained a README and collaboration guide. Visibility was changed to private
 before uploading the full project and verified by reading back `PRIVATE`.
 
-All six original local commits through `f8e6743` were preserved. Commit `11339b2`
+All six original local commits through `f8e6743` were preserved. Commit `628de05`
 added the standalone dashboard, collaboration guide, audit updates, technical
-review and existing scheduled-task changes. Merge `5efb178` retained remote
-commit `8e2a9a8` and its parent without a force push. Commit `932c3e1` documented
+review and existing scheduled-task changes. Merge `129b455` retained remote
+commit `959c55a` and its parent without a force push. Commit `4851a88` documented
 publication. All 52 files at that revision matched their remote Git object hashes;
 verification is retained in `outputs/github_publication_verification.json`.
 The subsequent report withdrawal is recorded above.
