@@ -141,19 +141,6 @@ The final report is provided separately as `SJJ_Final_Project_Report_6513C_FA202
 for Brightspace submission. The PDF includes code execution instructions and
 screenshots of the Streamlit dashboard.
 
-### Optional: regenerate a report draft
-
-The commands below generate a draft for development from validated project
-outputs and, when available, course-cluster evidence.
-
-```sh
-python -m pip install -r requirements-report.txt
-python src/build_report.py PATH_TO_VALIDATED_OUTPUTS PATH_TO_CLUSTER_EVIDENCE report/draft
-```
-
-For a local-results draft without cluster evidence, run
-`python src/build_report.py PATH_TO_VALIDATED_OUTPUTS report/draft`.
-
 ## Repository structure
 
 | Path | Contents |
