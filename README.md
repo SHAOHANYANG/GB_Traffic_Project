@@ -16,7 +16,9 @@ The dashboard includes six views: recent trends, hotspots, conditions and road
 users, historical comparisons, statistics, and forecast evaluation. Date and
 local-authority filters apply to recent results. The forecast map links the
 national projected Top 10 to the selected grid's observed monthly history.
-Tables can be exported as CSV.
+Tables can be exported as CSV. The layout matches the Streamlit app. Hotspot and
+forecast maps show street basemaps when the computer is online; without internet
+access they plot grid centres by latitude and longitude.
 The HTML contains a fixed data snapshot and must be downloaded to run.
 
 ## Data and methods
@@ -133,16 +135,24 @@ bash run_cluster.sh
 GB_STATS19_LAYOUT_MATRIX=1 bash run_cluster.sh
 ```
 
-## Build the report draft
+## Final project report
+
+The final report is provided separately as `SJJ_Final_Project_Report_6513C_FA2026.pdf`
+for Brightspace submission. The PDF includes code execution instructions and
+screenshots of the Streamlit dashboard.
+
+### Optional: regenerate a report draft
+
+The commands below generate a draft for development from validated project
+outputs and, when available, course-cluster evidence.
 
 ```sh
 python -m pip install -r requirements-report.txt
-python src/build_report.py PATH_TO_VALIDATED_OUTPUTS PATH_TO_CLUSTER_EVIDENCE report
+python src/build_report.py PATH_TO_VALIDATED_OUTPUTS PATH_TO_CLUSTER_EVIDENCE report/draft
 ```
 
-Omit the cluster evidence argument to build a local-results draft that
-identifies the missing cluster evidence. The team reviews the report and the
-course submission requirements before submission.
+For a local-results draft without cluster evidence, run
+`python src/build_report.py PATH_TO_VALIDATED_OUTPUTS report/draft`.
 
 ## Repository structure
 

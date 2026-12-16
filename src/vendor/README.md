@@ -1,13 +1,14 @@
 # Dashboard plotting dependency
 
-`plotly-en.min.js` is a custom Plotly.js 2.35.2 build with scatter, bar, heatmap
-and two-dimensional histogram traces. It uses the default English locales and
-Gregorian dates. Optional calendar extensions are excluded. The standalone
-export embeds this file, so no CDN or runtime network access is needed.
+`plotly-en.min.js` is a custom Plotly.js 2.35.2 build with scatter, bar, heatmap,
+two-dimensional histogram, scattermap and densitymap traces. It uses the default
+English locales and Gregorian dates. Optional calendar extensions are excluded.
+The standalone export embeds this file, so no CDN is needed. Street basemap tiles
+load from OpenStreetMap only when the computer is online; otherwise the dashboard
+plots maps by latitude and longitude.
 
-The upstream MIT license and Cartesian-bundle third-party notices are retained
-in `LICENSE.txt`. The notices cover the upstream Cartesian distribution, a
-superset of the trace types used here.
+The upstream MIT license, Cartesian-bundle third-party notices and the MapLibre
+GL JS license are retained in `LICENSE.txt`.
 
 ## Rebuild
 

@@ -1,47 +1,178 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Great Britain Road Collisions</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f6f8f9;color:#20343b;font:15px Arial,sans-serif}
-aside{position:fixed;inset:0 auto 0 0;width:290px;padding:32px 22px;background:#edf3f4;border-right:1px solid #dae4e6;overflow-y:auto}
-main{max-width:1450px;margin-left:290px;padding:34px 40px}h1{font-size:30px;margin:0 0 12px}h2{font-size:20px;margin:28px 0 12px}
-p{line-height:1.6;color:#536871}.caption{font-size:13px;color:#536871}label{display:block;margin:22px 0 8px;font-weight:bold}
-select,input{width:100%;padding:10px;border:1px solid #bccdd2;border-radius:4px;background:white;color:#20343b}section select{max-width:430px}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:18px;margin:26px 0}.metric{border-top:2px solid #1b7074;padding:16px 0}.metric span{display:block;color:#536871}.metric strong{display:block;font-size:30px;margin-top:8px}
-nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #cedcdf;margin:20px 0}button{font:inherit;cursor:pointer;background:white;border:1px solid #cbd9dc;border-radius:4px;padding:9px 14px}
-nav button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px 15px}nav button[aria-selected=true]{font-weight:bold;color:#125f63;border-bottom-color:#125f63}
-.chart{min-height:360px;background:white;margin:14px 0}.table{overflow-x:auto;background:white;margin:14px 0 18px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:10px;text-align:left;border-bottom:1px solid #dce6e8;white-space:nowrap}th{background:#edf3f4}tr.is-selected{background:#e0f0ed}
-@media(max-width:850px){aside{position:static;width:100%;padding:18px;display:flex;flex-wrap:wrap;gap:12px}aside h2{width:100%}aside .control{flex:1;min-width:160px}main{margin-left:0;padding:22px}.metrics{grid-template-columns:repeat(2,1fr)}h1{font-size:25px}nav button{padding:10px}}
+<style>__FONTS__
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#31333f;font:16px/1.6 'Source Sans Pro',sans-serif;-webkit-font-smoothing:antialiased}
+aside{position:fixed;inset:0 auto 0 0;width:336px;padding:80px 24px 96px;background:#f0f2f6;overflow-y:auto;z-index:2}
+main{margin-left:336px;padding:96px 80px 160px;min-width:0}
+h1{font-size:44px;line-height:1.2;font-weight:700;margin:0;padding:20px 0 16px}
+h3{font-size:28px;line-height:1.2;font-weight:600;margin:0;padding:12px 0 16px}
+p{margin:0 0 16px}.block{margin:0 0 16px}
+.caption{font-size:14px;line-height:1.6;color:rgba(49,51,63,.6);margin:0 0 16px}.caption strong{color:rgba(49,51,63,.6)}
+label,.label{display:block;font-size:14px;line-height:1.6;margin:0 0 4px}
+.control{margin:0 0 16px}
+input,select{font:inherit;font-size:16px;color:#31333f;width:100%;height:40px;padding:0 12px;border:1px solid transparent;border-radius:8px;background:#f0f2f6;outline:none}
+input:focus,select:focus{border-color:#ff4b4b}
+aside input,aside select{background-color:#fff;border-color:#fff}
+input::placeholder{color:rgba(49,51,63,.4)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2331333f' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+.dates{display:flex;align-items:center;gap:6px}.dates input{padding:0 8px;font-size:15px}
+.check{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 16px;cursor:pointer}
+.check input{appearance:none;width:16px;height:16px;padding:0;margin:0;border:1px solid rgba(49,51,63,.4);border-radius:4px;background:#fff;flex:none}
+.check input:checked{background:#ff4b4b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8'%3E%3Cpath d='M1 4l3 3 5-6' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center no-repeat;border-color:#ff4b4b}
+.help{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid rgba(49,51,63,.6);border-radius:50%;font-size:10px;line-height:1;color:rgba(49,51,63,.6);cursor:help;margin-left:4px;vertical-align:1px}
+.info{background:rgba(28,131,225,.1);color:#004280;border-radius:8px;padding:16px;font-size:16px;margin:0 0 16px}
+details{border:1px solid rgba(49,51,63,.2);border-radius:8px;margin:0 0 16px}
+summary{cursor:pointer;padding:12px 16px;font-size:14px;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:'';width:8px;height:8px;border-right:2px solid #31333f;border-bottom:2px solid #31333f;transform:rotate(45deg);margin:4px 6px 0 0}
+details[open] summary::after{transform:rotate(-135deg);margin-top:8px}
+details .caption{padding:0 16px 4px}
+.metrics{display:grid;grid-template-columns:repeat(var(--columns,3),1fr);gap:16px;margin:0 0 16px}
+.metric>span{display:block;font-size:14px;line-height:1.6}.metric strong{display:block;font-size:36px;font-weight:400;line-height:1.6;padding-bottom:4px}
+nav{display:flex;flex-wrap:wrap;column-gap:16px;border-bottom:2px solid rgba(49,51,63,.1);margin:0 0 16px}
+nav button{font:inherit;font-size:14px;height:40px;padding:0;margin-bottom:-2px;background:none;border:0;border-bottom:2px solid transparent;color:#31333f;cursor:pointer}
+nav button:hover,nav button[aria-selected=true]{color:#ff4b4b}nav button[aria-selected=true]{border-bottom-color:#ff4b4b}
+section{padding-top:16px}
+.download{font:inherit;font-size:16px;color:#31333f;background:#fff;border:1px solid rgba(49,51,63,.2);border-radius:8px;padding:4px 12px;min-height:40px;cursor:pointer;margin:0 0 16px}
+.download:hover{border-color:#ff4b4b;color:#ff4b4b}
+section select{max-width:100%}
+.chart{width:100%;margin:0 0 16px}
+.table{overflow:auto;max-height:420px;margin:0 0 16px;border:1px solid rgba(49,51,63,.1);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.4}
+th,td{padding:8px;border-right:1px solid rgba(49,51,63,.1);border-bottom:1px solid rgba(49,51,63,.1);white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#fafafb;color:rgba(49,51,63,.6);font-weight:400}
+td.num{text-align:right}tr.is-selected td{background:rgba(255,75,75,.08)}
+th:last-child,td:last-child{border-right:0}tr:last-child td{border-bottom:0}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.maplibregl-map{position:relative;overflow:hidden}.maplibregl-canvas{position:absolute;left:0;top:0}
+.maplibregl-ctrl-bottom-right{position:absolute;right:0;bottom:0;z-index:2;pointer-events:none}
+.maplibregl-ctrl-attrib{pointer-events:auto;background:rgba(255,255,255,.65);padding:0 5px;font-size:11px;line-height:1.6;color:rgba(0,0,0,.75)}
+.maplibregl-ctrl-attrib a{color:rgba(0,0,0,.75)}.maplibregl-ctrl-attrib-button{display:none}
+@media(max-width:850px){aside{position:static;width:100%;padding:24px}main{margin-left:0;padding:32px 20px}.metrics{grid-template-columns:1fr 1fr}h1{font-size:32px}}
 </style><script>__PLOTLY__</script></head><body>
-<aside><h2>Reporting window</h2><div class="control"><label for="authority-search">Find a place or code</label><input id="authority-search" type="search" placeholder="e.g. Westminster or E06000001" autocomplete="off"><p class="caption" id="authority-results" role="status"></p><label for="authority">Local authority</label><select id="authority"><option value="Great Britain">Great Britain — all areas</option></select><p class="caption" id="authority-selected"></p></div>
-<div class="control"><label for="start">Start date</label><input id="start" type="date" min="2024-01-01" max="2025-12-31"></div>
-<div class="control"><label for="end">End date</label><input id="end" type="date" min="2024-01-01" max="2025-12-31"></div></aside>
-<main><h1>Great Britain road collisions</h1><p class="caption" id="snapshot"></p><p>Police-reported personal injury collisions on public roads.</p>
+<aside>
+<div class="control"><label for="authority-search">Find a place or code</label><input id="authority-search" type="search" placeholder="e.g. Westminster or E06000001" autocomplete="off"></div>
+<div class="control"><label for="authority">Local authority</label><select id="authority"><option value="Great Britain">Great Britain — all areas</option></select></div>
+<p class="caption" id="authority-results" role="status" hidden></p>
+<p class="caption" id="authority-selected"></p>
+<div class="info" id="authority-note" hidden></div>
+<div class="control"><span class="label">Collision dates</span><div class="dates"><input id="start" type="date" min="2024-01-01" max="2025-12-31" aria-label="Start date"><span>–</span><input id="end" type="date" min="2024-01-01" max="2025-12-31" aria-label="End date"></div></div>
+<label class="check"><input id="online-basemap" type="checkbox">Show streets on hotspot maps<span class="help" title="Requires internet access. Turn off to plot locations by latitude and longitude.">?</span></label>
+</aside>
+<main><h1>Great Britain road collisions</h1>
+<p class="caption" id="snapshot"></p>
+<details><summary>Data version and update history</summary><p class="caption" id="version"></p></details>
+<p>We count police-reported collisions on public roads where someone was injured or killed. Each collision counts once.</p>
+<p class="caption" id="selection"></p>
 <div class="metrics"><div class="metric"><span>Reported collisions</span><strong id="total">…</strong></div><div class="metric"><span>Serious or fatal (%)</span><strong id="share">…</strong></div>
-<div class="metric"><span title="Collisions with usable location coordinates.">Valid records</span><strong id="mapped">…</strong></div><div class="metric"><span>People injured or killed</span><strong id="people">…</strong></div></div>
-<p id="status" role="status">Loading embedded data…</p>
-<nav role="tablist"><button data-tab="recent" aria-selected="true">Recent trend</button><button data-tab="hotspots">Hotspots</button><button data-tab="conditions">Road conditions and users</button><button data-tab="history">Historical comparisons</button><button data-tab="statistics">Statistics</button><button data-tab="forecast">Forecast evaluation</button></nav>
-<section id="recent"><h2>How many collisions were reported each month?</h2><p>Each point counts collisions in the selected area. The first and last months include only the dates selected.</p><div id="trend-chart" class="chart"></div><button data-download="monthly_counts">Download monthly counts</button><h2>When do collisions happen most often?</h2><p>Yellow means more collisions and purple means fewer. Monday at 08:00 includes all Mondays from 08:00 to 08:59 in the selection. Reports without a day or hour are excluded.</p><div id="hour-chart" class="chart"></div></section>
-<section id="hotspots" hidden><h2>Where are collisions concentrated?</h2>
-<p>Yellow marks areas with more reported collisions and purple marks areas with fewer. Busy roads may have more collisions simply because more people travel there.</p>
-<div id="density-chart" class="chart"></div><h2>Top 10 grid cells by collision count</h2>
-<p>Each circle marks the centre of a grid cell. Larger circles mean more collisions during the selected dates. Hover over a circle to see its rank and count.</p>
+<div class="metric"><span>Valid records<span class="help" title="Collisions with usable location coordinates.">?</span></span><strong id="mapped">…</strong></div></div>
+<p class="caption" id="status" role="status">Loading embedded data…</p>
+<nav role="tablist"><button data-tab="recent" aria-selected="true">Recent trend</button><button data-tab="hotspots" aria-selected="false">Hotspots</button><button data-tab="conditions" aria-selected="false">Road conditions and users</button><button data-tab="history" aria-selected="false">Historical comparisons</button><button data-tab="statistics" aria-selected="false">Statistics</button><button data-tab="forecast" aria-selected="false">Forecast evaluation</button></nav>
+
+<section id="recent"><h3>How many collisions were reported each month?</h3>
+<p class="caption">Each point counts collisions in the selected area. The first and last months include only the dates selected.</p>
+<div id="trend-chart" class="chart"></div>
+<div class="metrics" style="--columns:2"><div class="metric"><span>People injured or killed</span><strong id="people">…</strong></div><div class="metric"><span>Collisions with at least one death</span><strong id="fatal">…</strong></div></div>
+<p class="caption">One collision can injure or kill several people. A collision with multiple deaths still counts once on the right.</p>
+<p class="caption" id="missing-casualties" hidden></p>
+<h3>When do collisions happen most often?</h3>
+<p class="caption">Yellow means more collisions and purple means fewer. Monday at 08:00 includes all Mondays from 08:00 to 08:59 in the selection.</p>
+<div id="hour-chart" class="chart"></div>
+<p class="caption" id="untimed" hidden></p>
+<button class="download" data-download="collision_totals">Download filtered daily totals</button>
+<h3>Killed or Seriously Injured (KSI) by month</h3>
+<p>A KSI collision is one in which at least one person was killed or seriously injured. Both lines show a percentage of collisions each month.</p>
+<div id="ksi-chart" class="chart"></div>
+<p class="caption"><strong>Light blue · Police records</strong><br>The percentage of collisions police recorded as serious or fatal each month, using only collisions with known severity.</p>
+<p class="caption"><strong>Dark blue · Adjusted estimate</strong><br>To account for differences in police reporting, we count each fatal collision as 1 and use the Department for Transport’s probability of serious injury for each nonfatal collision. The line shows the monthly average of the available values.</p>
+<button class="download" data-download="monthly_severity">Download monthly severity</button></section>
+
+<section id="hotspots" hidden><h3>Where are collisions concentrated?</h3>
+<p class="caption">Yellow marks areas with more reported collisions and purple marks areas with fewer. We group nearby reports into grid cells, so the dots line up at cell centres. Busy roads may have more collisions simply because more people travel there.</p>
+<div id="density-chart" class="chart"></div>
+<h3>Top 10 grid cells by collision count</h3>
+<p class="caption">Each circle marks one grid cell. Larger circles mean more collisions during the selected dates. Hover over a circle to see its rank and count.</p>
+<p class="caption" id="offline-map-note" hidden>Hotspot grid centres shown by longitude and latitude.</p>
 <div id="map-chart" class="chart"></div>
-<p>Rank 1 has the most collisions. Grid row and column are location IDs. One row spans 0.01° of latitude and one column spans 0.015° of longitude.</p>
-<div id="hotspot-table" class="table"></div><button data-download="hotspots">Download Top 10</button>
-<h2>Monthly collisions in one hotspot</h2><label for="hotspot">Choose a grid cell from the ranking</label><select id="hotspot"></select>
-<p>Choose a grid cell above to see how many collisions it recorded each month during the selected dates.</p>
-<div id="hotspot-trend" class="chart"></div><p id="hotspot-change" role="status"></p></section>
-<section id="conditions" hidden><h2>What were conditions like when collisions happened?</h2><p>Each bar counts all reported collisions in that category. We do not know how much people drove in each condition, so a taller bar alone does not mean higher risk.</p><label for="condition">Group collisions by</label><select id="condition"><option value="8">Weather</option><option value="9">Lighting</option><option value="10">Road surface</option></select><div id="conditions-chart" class="chart"></div>
-<p class="caption">Here, valid records are collisions with known severity. For each row, divide the serious or fatal count by the valid records to get the percentage.</p><div id="conditions-table" class="table"></div>
-<button data-download="road_conditions">Download conditions</button>
-<h2>Who was injured or killed?</h2><p>Each person counts once. Deaths are included in the people total. Unmapped means the data guide has no label for that code.</p><div id="casualties-table" class="table"></div><button data-download="casualties">Download casualties</button>
-<h2>Which vehicles were involved?</h2><p>Two cars in one collision count as two vehicles. Motorcycle engine size is in cubic centimetres (cc). Goods vehicle weight is the maximum loaded weight (mgw) in tonnes (t).</p><div id="vehicles-table" class="table"></div><button data-download="vehicles">Download vehicles</button></section>
-<section id="history" hidden><h2>How did collision counts change on different roads?</h2><label for="history-authority">Area for this chart only</label><select id="history-authority"><option value="Great Britain">Great Britain — all areas</option></select><label for="history-type">Compare annual collisions by</label><select id="history-type"><option value="road_type_label">Road type</option><option value="urban_or_rural_area_label">Urban or rural</option></select><p>Each line shows annual collisions for one road category. This chart uses all available years for the area selected above, regardless of sidebar dates. Older codes are listed separately. Gaps can mean missing data or a code change.</p><div id="history-chart" class="chart"></div><button data-download="historical_comparison">Download history</button></section>
-<section id="statistics" hidden><h2>What percentage of collisions were serious or fatal?</h2><label for="statistic">Compare groups within the selected area and dates</label><select id="statistic"><option value="1">Local authority</option><option value="6">Weekday</option><option value="7">Hour</option><option value="11">Road type</option></select><p id="severity-note"></p><p>The 95% confidence interval shows a plausible range for the underlying percentage. A narrower range means a more precise estimate.</p><div id="statistics-table" class="table"></div><button data-download="severity_intervals">Download intervals</button>
-<h2>Did daily collision counts change from 2024 to 2025?</h2><p>The totals cover both full years. Daily change estimates how much higher (+) or lower (−) the daily count was in 2025 after accounting for seasonal patterns and days per month. Traffic volume is unknown.</p><p>If the 95% confidence interval includes 0%, the data do not show a clear increase or decrease. The download includes the full statistical results.</p><div id="adjusted-table" class="table"></div><button data-download="adjusted_changes">Download adjusted change</button></section>
-<section id="forecast" hidden><h2>2025 historical test</h2><p id="forecast-note"></p><p>The backtest and projection describe national candidate grids. Date and authority controls apply to the descriptive pages.</p><div id="forecast-table" class="table"></div><button data-download="forecast_evaluation">Download evaluation</button>
-<h2>Next-month projected Top 10</h2><p>Select a grid on the map or in the list to see its observed monthly collisions.</p><div id="projection-map" class="chart"></div>
-<label for="projection-hotspot">Projected hotspot</label><select id="projection-hotspot"></select><p id="projection-selection" role="status"></p><div id="projection-history" class="chart"></div>
-<div id="projection-table" class="table"></div><button data-download="projection">Download projection</button></section>
+<p class="caption">Rank 1 has the most collisions. Grid row and column are location IDs. One row spans 0.01° of latitude and one column spans 0.015° of longitude.</p>
+<div id="hotspot-table" class="table"></div>
+<h3>Monthly collisions in one hotspot</h3>
+<div class="control"><label for="hotspot">Choose a grid cell from the ranking</label><select id="hotspot"></select></div>
+<p class="caption">Each point shows the number of collisions in this cell for one month within your selected dates.</p>
+<div id="hotspot-trend" class="chart"></div>
+<p id="hotspot-change" role="status"></p>
+<button class="download" data-download="hotspots">Download this Top 10</button></section>
+
+<section id="conditions" hidden><h3>What were conditions like when collisions happened?</h3>
+<div class="control"><label for="condition">Group collisions by</label><select id="condition"><option value="8">Weather</option><option value="9">Lighting</option><option value="10">Road surface</option></select></div>
+<p class="caption">Each bar counts all reported collisions in that category. We do not know how much people drove in each condition, so a taller bar alone does not mean higher risk.</p>
+<div id="conditions-chart" class="chart"></div>
+<p><strong id="conditions-heading"></strong></p>
+<p class="caption">Here, valid records are collisions with known severity. For each row, divide the serious or fatal count by the valid records to get the percentage.</p>
+<div id="conditions-table" class="table"></div>
+<button class="download" data-download="road_conditions">Download road conditions</button>
+<h3>Who was injured or killed?</h3>
+<p class="caption">Each person counts once. Deaths are included in the people total. The last column counts separate collisions involving injured or killed people in each group.</p>
+<p class="caption">Motorcycle engine size is in cubic centimetres (cc). Goods vehicle weight is the maximum loaded weight (mgw) in tonnes (t). Unmapped means the data guide has no label for that code.</p>
+<div id="casualties-table" class="table"></div>
+<button class="download" data-download="casualty_categories">Download casualty categories</button>
+<h3>Which vehicles were involved?</h3>
+<p class="caption">Two cars in one crash count as two vehicles and one collision. A car and a bicycle count in both rows. The percentage uses collisions with known severity for that vehicle type.</p>
+<p class="caption">Motorcycle engine size is in cubic centimetres (cc). Goods vehicle weight is the maximum loaded weight (mgw) in tonnes (t). Unmapped means the data guide has no label for that code.</p>
+<div id="vehicles-table" class="table"></div>
+<button class="download" data-download="vehicle_categories">Download vehicle categories</button></section>
+
+<section id="history" hidden><h3>Great Britain · Annual collisions, 1979–2025</h3>
+<p class="caption">Each point is the national total for one year. This chart always covers all of Great Britain. Use the next chart to explore a local area. Reporting practices changed over time.</p>
+<div id="national-annual-chart" class="chart"></div>
+<button class="download" data-download="national_annual">Download national annual totals</button>
+<h3>How did collision counts change on different roads?</h3>
+<p class="caption">Choose an area and a way to group roads below. This chart uses all available years for that area code. Older codes are listed separately, so gaps can mean missing data or a code change.</p>
+<div class="control"><label for="history-authority">Area for this chart only</label><select id="history-authority"><option value="Great Britain">Great Britain — all areas</option></select></div>
+<div class="info" id="history-note" hidden></div>
+<div class="control"><label for="history-type">Compare annual collisions by</label><select id="history-type"><option value="road_type_label">Road type</option><option value="urban_or_rural_area_label">Urban or rural area</option></select></div>
+<p><strong id="history-heading"></strong></p>
+<p class="caption">Each line shows one road category. Unknown or unallocated means the report lacked a usable category.</p>
+<div id="history-chart" class="chart"></div>
+<button class="download" data-download="historical_road_comparison">Download historical road comparison</button>
+<h3>Serious or fatal collisions by area · 2024–2025</h3>
+<p class="caption" id="annual-severity-note"></p>
+<div id="annual-severity" class="table"></div>
+<h3>Monthly collisions in 2025 compared with 2024</h3>
+<p class="caption" id="regional-note"></p>
+<div class="control" id="regional-options"><label for="regional-scope">Compare by</label><select id="regional-scope"><option value="country">Country</option><option value="urban_rural">Urban and rural</option></select></div>
+<div id="regional-chart" class="chart"></div>
+<p><strong>Annual totals and changes by quarter</strong></p>
+<p class="caption">Change compares the 2025 total with 2024. Higher and lower count how many of the four three-month periods had more or fewer collisions than the same period in 2024. Ties count in neither column.</p>
+<div id="regional-table" class="table"></div>
+<button class="download" data-download="regional_yoy">Download regional comparison</button></section>
+
+<section id="statistics" hidden><h3>How closely is collision severity linked to location?</h3>
+<p class="caption">Great Britain · Full years 2024 and 2025. Each local authority included here had at least 100 collisions with known severity. Cramér’s V measures the strength of the link between area and whether a collision was serious or fatal. It ranges from 0 (no link) to 1 (strongest link).</p>
+<div id="association-table" class="table"></div>
+<h3>What percentage of collisions were serious or fatal?</h3>
+<div class="control"><label for="statistic">Compare groups within the selected area and dates</label><select id="statistic"><option value="1">Local authority</option><option value="6">Weekday</option><option value="7">Hour</option><option value="11">Road type</option></select></div>
+<p class="caption" id="severity-note"></p>
+<div id="statistics-table" class="table"></div>
+<button class="download" data-download="severity_intervals">Download severity intervals</button>
+<h3>Did daily collision counts change from 2024 to 2025?</h3>
+<p class="caption">The totals cover both full years. Daily change estimates how much higher (+) or lower (−) the daily count was in 2025 after accounting for seasonal patterns and days per month. Traffic volume is unknown.</p>
+<div id="adjusted-table" class="table"></div>
+<p class="caption">If the 95% confidence interval includes 0%, the data do not show a clear increase or decrease. The download includes the full statistical results.</p>
+<button class="download" data-download="regional_trend_statistics">Download adjusted change</button></section>
+
+<section id="forecast" hidden><p class="caption">Great Britain grid backtest on the finalized release. The historical dashboard filters do not change the model.</p>
+<div id="forecast-table" class="table"></div>
+<p class="caption">2025 errors for the method selected on 2024 data. Each cell is assigned to the nation with the most 2021–2023 collisions in that cell.</p>
+<div id="forecast-errors" class="table"></div>
+<p class="caption" id="forecast-note"></p>
+<h3>Projected Top 10</h3>
+<div id="projection-map" class="chart"></div>
+<div class="control"><label for="projection-hotspot">Projected hotspot</label><select id="projection-hotspot"></select></div>
+<p id="projection-selection" role="status"></p>
+<p class="caption">Observed monthly collisions in this grid across all authorities in the 2024–2025 reporting window.</p>
+<div id="projection-history" class="chart"></div>
+<div id="projection-table" class="table"></div>
+<button class="download" data-download="projection_top10">Download projected Top 10</button></section>
 </main><script id="payload" type="application/octet-stream">__PAYLOAD__</script><script>__APPLICATION__</script></body></html>

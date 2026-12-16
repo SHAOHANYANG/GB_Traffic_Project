@@ -20,13 +20,14 @@ async function main() {
     fs.writeFileSync(entry, [
         "'use strict';",
         "var Plotly = require('plotly.js/lib/core');",
-        "Plotly.register([require('plotly.js/lib/bar'), require('plotly.js/lib/heatmap'), require('plotly.js/lib/histogram2d')]);",
+        "Plotly.register([require('plotly.js/lib/bar'), require('plotly.js/lib/heatmap'), require('plotly.js/lib/histogram2d'),",
+        "    require('plotly.js/lib/scattermap'), require('plotly.js/lib/densitymap')]);",
         'module.exports = Plotly;',
         ''
     ].join('\n'));
 
     const builder = browserify(entry, {standalone: 'Plotly'});
-    // The offline dashboard has no map traces; this optional stylesheet is unused.
+    // Plotly injects the map styles it needs; the separate MapLibre stylesheet is not used.
     builder.ignore(fromBuild.resolve('maplibre-gl/dist/maplibre-gl.css'));
     const source = await new Promise((resolve, reject) => {
         builder.bundle((error, buffer) => error ? reject(error) : resolve(buffer.toString('utf8')));
@@ -39,13 +40,16 @@ async function main() {
         compress: true,
         mangle: true
     });
-    const header = '/*! Plotly.js 2.35.2 custom bundle: scatter, bar, heatmap, histogram2d. MIT license. See LICENSE.txt. */\n';
+    const header = '/*! Plotly.js 2.35.2 custom bundle: scatter, bar, heatmap, histogram2d, scattermap, densitymap. MIT license. See LICENSE.txt. */\n';
     fs.writeFileSync(path.join(__dirname, 'plotly-en.min.js'), header + result.code + '\n');
 
     const upstream = path.dirname(fromBuild.resolve('plotly.js/package.json'));
     const license = fs.readFileSync(path.join(upstream, 'LICENSE'), 'utf8');
     const notices = fs.readFileSync(path.join(upstream, 'dist/plotly-cartesian.min.js.LICENSE.txt'), 'utf8');
-    fs.writeFileSync(path.join(__dirname, 'LICENSE.txt'), license + '\n\nUpstream Cartesian bundle notices\n\n' + notices);
+    const maplibre = path.dirname(fromBuild.resolve('maplibre-gl/package.json'));
+    const mapNotice = fs.readFileSync(path.join(maplibre, 'LICENSE.txt'), 'utf8');
+    fs.writeFileSync(path.join(__dirname, 'LICENSE.txt'), license + '\n\nUpstream Cartesian bundle notices\n\n' + notices +
+        '\n\nMapLibre GL JS notice\n\n' + mapNotice);
     process.stdout.write(`Built Plotly.js ${version} for the standalone dashboard.\n`);
 }
 
