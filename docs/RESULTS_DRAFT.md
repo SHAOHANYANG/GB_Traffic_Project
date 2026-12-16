@@ -1,6 +1,6 @@
 # Great Britain Traffic Collision Analysis and Hotspot Forecasting
 
-Working analytical results for team review. Report preparation is deferred until the project and team review are complete. See `docs/PROPOSAL_AUDIT.md` for implementation status and `outputs/completion_validation.json` for retained local validation evidence.
+Working analytical results for team review. See `docs/PROPOSAL_AUDIT.md` for implementation status and `outputs/completion_validation.json` for retained local validation evidence.
 
 The added quasi-Poisson uncertainty analysis controls calendar month and days of observation. The estimated national 2025/2024 daily count ratio is approximately 1.0085 (95% interval 0.9836–1.0340); the rural ratio is 1.0249 (0.9974–1.0531). Neither interval excludes one. Descriptive year-over-year change labels should not be presented as statistically established increases. BH and BY adjusted values are retained in `tables/regional_trend_statistics.csv`.
 
@@ -13,8 +13,6 @@ The complete collision CSV contained **9,116,625 records** and occupied **1,534,
 The pipeline reconciled national, local-authority and road context totals to the prepared row count. On the NYU Dataproc cluster, the HDFS copy matched the frozen SHA-256, and Spark 3.5.3 on YARN prepared and partitioned the full file. Hive returned 9,116,617 unique identifiers. Collision counts, severity denominators, serious or fatal counts and usable coordinate counts matched the independent local results in all 564 months.
 
 Hive also matched all 229,519 authority-month groups across seven measures including casualty totals, known casualty counts and fatal collisions. The downloaded TSV matched the independent local file byte for byte after normalizing it to the same column order and TSV format.
-
-![Annual collision counts](../outputs/figures/gb_annual_collisions.png)
 
 Historical comparison requires attention to geography and recording practices. In the complete file, 4,887,437 prepared collisions did not have coordinates usable by the grid rule. Only two recent records were excluded from maps on this basis. Old numeric local-authority codes remain separate from later ONS codes. DfT severity adjustment estimates are tracked from 2005 onward and their denominators are reported separately. Counts describe police-reported injury collisions on public roads.
 

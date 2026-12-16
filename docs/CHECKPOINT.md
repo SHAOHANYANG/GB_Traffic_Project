@@ -30,8 +30,8 @@ The approved proposal's creator metadata was translated from the software's
 Chinese product label to `WPS Writer`. Extracted page text is unchanged; all
 three pages rendered pixel-identically to the retained original.
 
-Report preparation is deferred because the project and team review are ongoing.
-Commit `2ddabe1` removed the draft Word/PDF files and build notes from the current
+Report preparation was deferred at this stage because the project and team
+review were ongoing. Commit `2ddabe1` removed the draft Word/PDF files and build notes from the current
 shared branch. Local copies remain in `report/`, which is ignored by Git. Existing
 history has not been rewritten. The earlier drafts were not final submissions.
 

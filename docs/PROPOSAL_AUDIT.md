@@ -17,9 +17,7 @@
   authority-month Spark SQL and Hive outputs for direct comparison. This
   revision of the runner still needs a course-cluster execution. The
   November validation and benchmark records describe earlier runs.
-- The report generator produces a team review draft from validated local data
-  and marks the cluster evidence gap when the original result package is
-  unavailable. The demo guide maps the team handoff and 15-minute presentation.
+- The demo guide maps the team handoff and 15-minute presentation.
 
 ## November 29, 2026 baseline review
 
@@ -32,9 +30,7 @@ outside this implementation baseline.
 ## Current status
 
 The ten core objectives have implementations and retained execution evidence.
-Project development, team review and final delivery remain in progress. Report
-preparation is deferred; the earlier Word/PDF drafts were removed from the
-current shared branch and retained locally.
+The final report was submitted on Brightspace on December 15, 2026.
 
 The source download, scheduled update and Streamlit browser checks that were
 blocked on November 25 passed on November 26. The scheduled source update on
@@ -72,11 +68,6 @@ from Git; a fresh clone must rebuild them or obtain the local evidence package.
 2. Obtain teammate GitHub usernames and send collaborator invitations.
 3. Resolve the technical limitations documented in
    [PROJECT_QUALITY_REVIEW.md](PROJECT_QUALITY_REVIEW.md) within the agreed scope.
-4. Confirm the instructor's final requirements, complete the project and prepare
-   the report. Direct Word-to-PDF export previously stalled; the withdrawn draft
-   PDF used ReportLab from shared content, not a verified Word export.
-5. Review and submit final course deliverables as a team. No final Brightspace
-   submission has been made by this workflow.
 
 ## Implementation details
 
